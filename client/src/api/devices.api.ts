@@ -18,6 +18,9 @@ export const setDeviceName = (serial: string, name: string) =>
 export const connectWireless = (host: string, port: number) =>
   api.post<ApiResponse<WirelessResult>>('/devices/connect', { host, port }).then((r) => r.data.data);
 
+export const pairWireless = (host: string, port: number, code: string) =>
+  api.post<ApiResponse<WirelessResult>>('/devices/pair', { host, port, code }).then((r) => r.data.data);
+
 export const disconnectWireless = (address: string) =>
   api.post<ApiResponse<WirelessResult>>('/devices/disconnect', { address }).then((r) => r.data.data);
 

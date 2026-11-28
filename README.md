@@ -94,6 +94,20 @@ See [Installation](#installation) and [Connecting a Device](#connecting-a-device
 - **Session Display** — when relay is active, the web UI shows the session share URL with a copy button (header badge + connection modal)
 - **Password Protection** — optional password per relay session
 
+## Pair wireless debugging in the browser
+
+On the Devices page, choose **Pair WiFi**. On the tablet open Developer options
+→ Wireless debugging → Pair device with pairing code. Enter that dialog's IP,
+pairing port and six-digit code, and keep it open until pairing succeeds.
+
+The app then opens **Connect WiFi** with the IP filled in. Return to the tablet's
+main Wireless debugging screen and enter its connection port. Pairing and
+connection use different ports; the pairing port cannot be reused for this step.
+An already paired tablet can use **Connect WiFi** directly.
+
+Docker Compose preserves ADB pairing keys in the `adbmaster_adb` volume. Custom
+deployments should persist `/home/adbmaster/.android` as well.
+
 ## Tablet names and selection
 
 Use **Edit name** on a device card to assign a display name. Names appear on the

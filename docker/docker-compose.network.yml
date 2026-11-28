@@ -12,7 +12,9 @@ services:
       - CORS_ORIGIN=${CORS_ORIGIN:-*}
     volumes:
       - adbmaster_data:/home/adbmaster/.adb-master
+      - adbmaster_adb:/home/adbmaster/.android
     restart: unless-stopped
 
 volumes:
   adbmaster_data:
+  adbmaster_adb:

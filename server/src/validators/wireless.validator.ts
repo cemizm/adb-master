@@ -7,6 +7,11 @@ export const connectBody = z.object({
   port: z.number().int().min(1).max(65535).default(5555),
 });
 
+export const pairBody = connectBody.extend({
+  port: z.number().int().min(1).max(65535),
+  code: z.string().regex(/^\d{6}$/, 'Enter the six-digit pairing code'),
+});
+
 export const disconnectBody = z.object({
   address: z.string().min(1),
 });

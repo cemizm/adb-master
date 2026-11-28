@@ -141,6 +141,17 @@
   gap: 12px;
 }
 
+.device-connection-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pair-instructions {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
 .wireless-field {
   display: flex;
   flex-direction: column;

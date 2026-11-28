@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { deviceService } from '../services/device.service';
 import { validate } from '../middleware/validate';
 import { deviceGuard } from '../middleware/device-guard';
-import { connectBody, disconnectBody } from '../validators/wireless.validator';
+import { connectBody, disconnectBody, pairBody } from '../validators/wireless.validator';
 import { deviceNameBody, serialParam } from '../validators/device.validator';
 
 const router = Router();
@@ -11,6 +11,20 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const devices = await deviceService.getDevices();
     res.json({ data: devices });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/pair', validate(pairBody), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { host, port, code } = req.body;
+    const result = await deviceService.pairDevice(host, port, code);
+    if (!result.success) {
+      res.status(400).json({ error: result.message, code: 400 });
+      return;
+    }
+    res.json({ data: result });
   } catch (err) {
     next(err);
   }

@@ -38,6 +38,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - Services: `adb`, `device`, `device-info`, `app`, `file`, `screen`, `intent`, `input`, `port`, `settings`, `shell`
   - Screen streaming uses a pinned scrcpy server for H.264 video; binary Socket.IO transport preserves every encoded packet
   - Device display names are stored by hardware serial in `~/.adb-master/device-names.json`; the Docker mount keeps them across container replacement
+  - `/devices/pair` handles wireless debugging codes; the browser follows pairing with a connection to the tablet's separate connection port
   - `/screen` namespace also handles input events (`input:tap`, `input:swipe`, `input:keyevent`, `input:text`); `input:scroll` uses the active scrcpy control channel
   - `relay/relay-client.ts` — connects to relay server for remote access mode; exposes session info via `GET /api/relay/status`
 

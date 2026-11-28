@@ -19,7 +19,8 @@ class AdbService {
 
   async execute(args: string[], timeout?: number): Promise<AdbResult> {
     return new Promise((resolve, reject) => {
-      logger.debug(`adb ${args.join(' ')}`);
+      const loggedArgs = args[0] === 'pair' ? [...args.slice(0, 2), '******'] : args;
+      logger.debug(`adb ${loggedArgs.join(' ')}`);
 
       execFile(
         this.adbPath,

@@ -15,6 +15,7 @@ services:
     volumes:
       - /dev/bus/usb:/dev/bus/usb
       - adbmaster_data:/home/adbmaster/.adb-master
+      - adbmaster_adb:/home/adbmaster/.android
     restart: unless-stopped
 
   relay:
@@ -34,3 +35,4 @@ services:
 
 volumes:
   adbmaster_data:
+  adbmaster_adb:

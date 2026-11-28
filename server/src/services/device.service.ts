@@ -74,6 +74,13 @@ export class DeviceService {
     return { success, message: output };
   }
 
+  async pairDevice(host: string, port: number, code: string): Promise<{ success: boolean; message: string }> {
+    const result = await adbService.execute(['pair', `${host}:${port}`, code], 30000);
+    const message = result.stdout.trim() || result.stderr.trim() || 'ADB pairing failed';
+    const success = result.exitCode === 0 && /Successfully paired to\s/i.test(message);
+    return { success, message };
+  }
+
   async disconnectDevice(address: string): Promise<{ success: boolean; message: string }> {
     const result = await adbService.execute(['disconnect', address]);
     const output = result.stdout.trim() || result.stderr.trim();

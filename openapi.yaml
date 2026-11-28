@@ -46,6 +46,51 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceListResponse"
 
+  /devices/pair:
+    post:
+      tags: [Devices]
+      summary: Pair Android wireless debugging with a six-digit code
+      description: Use the pairing port from the tablet's pairing-code dialog and keep it open. After pairing, connect through /devices/connect using the separate connection port on the main wireless debugging screen.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [host, port, code]
+              properties:
+                host:
+                  type: string
+                  minLength: 1
+                  pattern: '^[a-zA-Z0-9._-]+$'
+                port:
+                  type: integer
+                  minimum: 1
+                  maximum: 65535
+                code:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+                  description: Six digits, including any leading zeros
+      responses:
+        "200":
+          description: Pairing succeeded; connect to the tablet's connection port next
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      success:
+                        type: boolean
+                      message:
+                        type: string
+        "400":
+          description: Invalid pairing details or pairing was rejected
+        "500":
+          description: ADB execution failed or timed out
+
   /devices/{serial}:
     get:
       tags: [Devices]

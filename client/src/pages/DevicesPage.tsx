@@ -4,6 +4,7 @@ import { useDeviceStore } from '../store/device.store';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { PairDeviceModal } from '../components/common/PairDeviceModal';
 import { connectWireless, disconnectWireless, enableTcpip, getDevices, setDeviceName } from '../api/devices.api';
 import { Device } from '../types';
 import { installApk } from '../api/apps.api';
@@ -30,6 +31,8 @@ export const DevicesPage: React.FC = () => {
   const { t } = useTranslation();
   const { devices, selectedSerial, selectDevice, setDevices } = useDeviceStore();
   const [connectOpen, setConnectOpen] = useState(false);
+  const [pairOpen, setPairOpen] = useState(false);
+  const [paired, setPaired] = useState(false);
   const [host, setHost] = useState('');
   const [port, setPort] = useState('5555');
   const [connecting, setConnecting] = useState(false);
@@ -151,6 +154,11 @@ export const DevicesPage: React.FC = () => {
   };
 
   const handleConnect = async () => {
+    if (connecting) return;
+    if (!host.trim() || !Number.isInteger(Number(port)) || Number(port) < 1 || Number(port) > 65535) {
+      setError(t('devices.connectInvalid'));
+      return;
+    }
     setConnecting(true);
     setError('');
     try {
@@ -190,17 +198,31 @@ export const DevicesPage: React.FC = () => {
 
   const handleOpenConnect = () => {
     setError('');
+    setPaired(false);
     setConnectOpen(true);
   };
+
+  const pairModal = pairOpen && <PairDeviceModal
+    onClose={() => setPairOpen(false)}
+    onPaired={(host) => {
+      setPairOpen(false);
+      setHost(host);
+      setPort('');
+      setError('');
+      setPaired(true);
+      setConnectOpen(true);
+    }}
+  />;
 
   if (devices.length === 0) {
     return (
       <div className="page">
         <div className="page-header">
           <h2 className="page-title">{t('devices.title')}</h2>
-          <Button size="sm" onClick={handleOpenConnect}>
-            {t('devices.connectWireless')}
-          </Button>
+          <div className="device-connection-actions">
+            <Button size="sm" variant="secondary" onClick={() => setPairOpen(true)}>{t('devices.pairWireless')}</Button>
+            <Button size="sm" onClick={handleOpenConnect}>{t('devices.connectWireless')}</Button>
+          </div>
         </div>
         <div className="no-devices">
           <div className="no-devices-icon">
@@ -222,6 +244,7 @@ export const DevicesPage: React.FC = () => {
           </div>
         </div>
 
+        {pairModal}
         <Modal
           open={connectOpen}
           title={t('devices.connectWireless')}
@@ -230,6 +253,7 @@ export const DevicesPage: React.FC = () => {
           confirmLabel={connecting ? t('devices.connecting') : t('devices.connectWireless')}
         >
           <div className="wireless-form">
+            {paired && <p className="pair-instructions" role="status">{t('devices.pairedHint')}</p>}
             <label className="wireless-field">
               <span>{t('devices.host')}</span>
               <input
@@ -261,9 +285,10 @@ export const DevicesPage: React.FC = () => {
     <div className="page">
       <div className="page-header">
         <h2 className="page-title">{t('devices.title')}</h2>
-        <Button size="sm" onClick={handleOpenConnect}>
-          {t('devices.connectWireless')}
-        </Button>
+        <div className="device-connection-actions">
+          <Button size="sm" variant="secondary" onClick={() => setPairOpen(true)}>{t('devices.pairWireless')}</Button>
+          <Button size="sm" onClick={handleOpenConnect}>{t('devices.connectWireless')}</Button>
+        </div>
       </div>
       {tcpipMessage && <div className="tcpip-toast">{tcpipMessage}</div>}
 
@@ -455,6 +480,7 @@ export const DevicesPage: React.FC = () => {
         </form>
       </Modal>
 
+      {pairModal}
       <Modal
         open={connectOpen}
         title={t('devices.connectWireless')}
@@ -463,6 +489,7 @@ export const DevicesPage: React.FC = () => {
         confirmLabel={connecting ? t('devices.connecting') : t('devices.connectWireless')}
       >
         <div className="wireless-form">
+          {paired && <p className="pair-instructions" role="status">{t('devices.pairedHint')}</p>}
           <label className="wireless-field">
             <span>{t('devices.host')}</span>
             <input
