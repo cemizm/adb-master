@@ -14,6 +14,7 @@ export const config = {
   maxUploadSize: 500 * 1024 * 1024, // 500MB
   uploadTimeout: 10 * 60 * 1000, // 10 minutes
   uploadDir: path.join(os.tmpdir(), 'adb-master-uploads'),
+  deviceNamesPath: path.join(os.homedir(), '.adb-master', 'device-names.json'),
   relayUrl: process.env.RELAY_URL || '',
   relayPassword: process.env.RELAY_PASSWORD || '',
 };

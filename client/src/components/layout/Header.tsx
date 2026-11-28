@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { generatePath, useLocation, useNavigate } from 'react-router-dom';
+import { getDeviceRoute } from '../../device-route';
 import { useDeviceStore } from '../../store/device.store';
 import { useThemeStore } from '../../store/theme.store';
 import { useLocaleStore } from '../../store/locale.store';
@@ -11,6 +13,20 @@ import './Header.css';
 export const Header: React.FC = () => {
   const { t } = useTranslation();
   const { devices, selectedSerial, selectDevice } = useDeviceStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const deviceRoute = getDeviceRoute(location.pathname);
+  const activeSerial = deviceRoute?.serial ?? selectedSerial;
+  const changeDevice = (serial: string) => {
+    selectDevice(serial || null);
+    if (deviceRoute && serial && serial !== deviceRoute.serial) {
+      navigate({
+        pathname: generatePath(deviceRoute.pattern, { serial }),
+        search: location.search,
+        hash: location.hash,
+      });
+    }
+  };
   const { mode: themeMode, toggle } = useThemeStore();
   const { locale, setLocale } = useLocaleStore();
   const connectionMode = useConnectionStore((s) => s.mode);
@@ -32,15 +48,16 @@ export const Header: React.FC = () => {
       <div className="header-left">
         <select
           className="header-select device-select"
-          value={selectedSerial || ''}
-          onChange={(e) => selectDevice(e.target.value || null)}
+          aria-label={t('header.selectDevice')}
+          value={activeSerial || ''}
+          onChange={(e) => changeDevice(e.target.value)}
         >
           {devices.length === 0 && (
             <option value="">{t('header.noDevice')}</option>
           )}
           {devices.map((d) => (
             <option key={d.serial} value={d.serial}>
-              {d.model} ({d.serial}) - {t(`devices.state.${d.state}`)}
+              {d.name || d.model} ({d.serial}) - {t(`devices.state.${d.state}`)}
             </option>
           ))}
         </select>

@@ -6,4 +6,6 @@ export interface Device {
   model: string;
   product: string;
   transportId: string;
+  hardwareSerial?: string;
+  name?: string;
 }

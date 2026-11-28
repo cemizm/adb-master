@@ -1,14 +1,60 @@
 import { Device } from '../types';
 import { adbService } from './adb.service';
 import { parseDeviceList } from '../utils/adb-parser';
+import { DeviceNames } from './device-names';
+import { AppError } from '../middleware/error-handler';
 
-class DeviceService {
+export class DeviceService {
   private cachedDevices: Device[] = [];
+  private identities = new Map<string, Promise<string | undefined>>();
+
+  constructor(private names = new DeviceNames()) {}
+
+  private hardwareSerial(device: Device): Promise<string | undefined> {
+    const key = `${device.serial}/${device.transportId}`;
+    const cached = this.identities.get(key);
+    if (cached) return cached;
+    if (device.state !== 'device') return Promise.resolve(undefined);
+    const identity = adbService.executeForDevice(device.serial, ['shell', 'getprop', 'ro.serialno'], 5000)
+      .then((result) => {
+        const value = result.stdout.trim();
+        if (result.exitCode !== 0 || !value || /^(unknown|null)$/i.test(value)) return undefined;
+        return value;
+      })
+      .catch(() => undefined)
+      .then((value) => {
+        if (!value) this.identities.delete(key);
+        return value;
+      });
+    this.identities.set(key, identity);
+    return identity;
+  }
 
   async getDevices(): Promise<Device[]> {
     const result = await adbService.execute(['devices', '-l']);
-    this.cachedDevices = parseDeviceList(result.stdout);
+    const devices = parseDeviceList(result.stdout);
+    const connections = new Set(devices.map((device) => `${device.serial}/${device.transportId}`));
+    for (const key of this.identities.keys()) {
+      if (!connections.has(key)) this.identities.delete(key);
+    }
+    this.cachedDevices = await Promise.all(devices.map(async (device) => {
+      const hardwareSerial = await this.hardwareSerial(device);
+      const name = hardwareSerial ? await this.names.get(hardwareSerial) : undefined;
+      return { ...device, hardwareSerial, name };
+    }));
     return this.cachedDevices;
+  }
+
+  async setName(serial: string, name: string): Promise<Device> {
+    const device = await this.getDevice(serial);
+    if (!device) throw new AppError(404, 'Device not found');
+    if (device.state !== 'device' || !device.hardwareSerial) {
+      throw new AppError(409, 'Connect the device so its hardware serial can be identified before naming it');
+    }
+    await this.names.set(device.hardwareSerial, name);
+    const updated = { ...device, name: name || undefined };
+    this.cachedDevices = this.cachedDevices.map((entry) => entry.serial === serial ? updated : entry);
+    return updated;
   }
 
   async getDevice(serial: string): Promise<Device | undefined> {

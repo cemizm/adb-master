@@ -94,6 +94,22 @@ See [Installation](#installation) and [Connecting a Device](#connecting-a-device
 - **Session Display** — when relay is active, the web UI shows the session share URL with a copy button (header badge + connection modal)
 - **Password Protection** — optional password per relay session
 
+## Tablet names and selection
+
+Use **Edit name** on a device card to assign a display name. Names appear on the
+cards and in the header selector. An empty name restores the model name. They
+are shared by browsers using this instance and stored by hardware serial, so a
+different Wi-Fi IP/port or switching between USB and Wi-Fi retains the name.
+The device must be connected when assigning its name.
+
+Names are saved in `~/.adb-master/device-names.json`. Docker Compose persists
+this directory in the `adbmaster_data` volume; custom deployments should mount
+`/home/adbmaster/.adb-master` to preserve names when replacing containers.
+
+Choosing another device in the header immediately switches the current page.
+An active Screen stream reconnects to the chosen tablet automatically. Other
+device pages reset their forms and load the newly selected tablet's data.
+
 ## Screen streaming in this fork
 
 The Screen page uses scrcpy 3.3.4 instead of repeated PNG screenshots. The

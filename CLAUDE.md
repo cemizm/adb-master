@@ -37,6 +37,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - `middleware/sanitize.ts` blocks dangerous shell commands
   - Services: `adb`, `device`, `device-info`, `app`, `file`, `screen`, `intent`, `input`, `port`, `settings`, `shell`
   - Screen streaming uses a pinned scrcpy server for H.264 video; binary Socket.IO transport preserves every encoded packet
+  - Device display names are stored by hardware serial in `~/.adb-master/device-names.json`; the Docker mount keeps them across container replacement
   - `/screen` namespace also handles input events (`input:tap`, `input:swipe`, `input:keyevent`, `input:text`); `input:scroll` uses the active scrcpy control channel
   - `relay/relay-client.ts` — connects to relay server for remote access mode; exposes session info via `GET /api/relay/status`
 
@@ -48,6 +49,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - Theming via CSS custom properties in `theme/global.css` (`data-theme` attribute)
   - i18n via i18next — translations in `i18n/en.json` and `i18n/ru.json`
   - `store/connection.store.ts` — local/remote connection mode with localStorage persistence
+  - `device-route.ts` maps device pages for header selection; the current URL determines the device shown in the header and sidebar
   - Header shows relay session badge when server is connected to a relay; Connection Modal shows share URL with copy button
 
 - **Relay** (`relay/src/`): WebSocket tunnel server for remote access

@@ -4,7 +4,8 @@ import { useDeviceStore } from '../store/device.store';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
-import { connectWireless, disconnectWireless, enableTcpip, getDevices } from '../api/devices.api';
+import { connectWireless, disconnectWireless, enableTcpip, getDevices, setDeviceName } from '../api/devices.api';
+import { Device } from '../types';
 import { installApk } from '../api/apps.api';
 import { executeCommand } from '../api/shell.api';
 import { rebootDevice } from '../api/device-info.api';
@@ -34,6 +35,25 @@ export const DevicesPage: React.FC = () => {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState('');
   const [tcpipMessage, setTcpipMessage] = useState('');
+  const [namingDevice, setNamingDevice] = useState<Device | null>(null);
+  const [deviceName, setName] = useState('');
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState('');
+
+  const saveName = async () => {
+    if (!namingDevice || savingName) return;
+    setSavingName(true);
+    setNameError('');
+    try {
+      const updated = await setDeviceName(namingDevice.serial, deviceName.trim());
+      setDevices(useDeviceStore.getState().devices.map((device) => device.serial === updated.serial ? updated : device));
+      setNamingDevice(null);
+    } catch (error) {
+      setNameError((error as Error).message);
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   const [selectedSerials, setSelectedSerials] = useState<Set<string>>(new Set());
   const [rebootConfirmOpen, setRebootConfirmOpen] = useState(false);
@@ -362,11 +382,25 @@ export const DevicesPage: React.FC = () => {
               </div>
             </div>
             <div className="device-card-body">
-              <div className="device-model">{device.model}</div>
+              <div className="device-model">{device.name || device.model}</div>
+              {device.name && <div className="device-product">{device.model}</div>}
               <div className="device-serial mono">{device.serial}</div>
               <div className="device-product">{device.product}</div>
             </div>
             <div className="device-card-footer">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={device.state !== 'device'}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setNamingDevice(device);
+                  setName(device.name || '');
+                  setNameError('');
+                }}
+              >
+                {t('devices.rename')}
+              </Button>
               {isWirelessDevice(device.serial) ? (
                 <Button
                   size="sm"
@@ -396,6 +430,30 @@ export const DevicesPage: React.FC = () => {
           </div>
         ))}
       </div>
+
+      <Modal
+        open={namingDevice !== null}
+        title={t('devices.rename')}
+        onCancel={() => { if (!savingName) setNamingDevice(null); }}
+        onConfirm={saveName}
+        confirmLabel={savingName ? t('devices.savingName') : t('devices.saveName')}
+      >
+        <form className="wireless-form" onSubmit={(event) => { event.preventDefault(); void saveName(); }}>
+          <label className="wireless-field">
+            <span>{t('devices.name')}</span>
+            <input
+              autoFocus
+              value={deviceName}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+              placeholder={namingDevice?.model}
+              disabled={savingName}
+            />
+          </label>
+          <p className="device-product">{t('devices.nameHint')}</p>
+          {nameError && <div className="wireless-error" role="alert">{nameError}</div>}
+        </form>
+      </Modal>
 
       <Modal
         open={connectOpen}

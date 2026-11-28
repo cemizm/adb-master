@@ -1,5 +1,6 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { getDeviceRoute } from '../../device-route';
 import { useTranslation } from 'react-i18next';
 import { useDeviceStore } from '../../store/device.store';
 import './Sidebar.css';
@@ -19,7 +20,9 @@ const navItems: readonly { path: string; icon: string; key: string; requiresDevi
 
 export const Sidebar: React.FC = () => {
   const { t } = useTranslation();
-  const selectedSerial = useDeviceStore((s) => s.selectedSerial);
+  const storedSerial = useDeviceStore((s) => s.selectedSerial);
+  const location = useLocation();
+  const selectedSerial = getDeviceRoute(location.pathname)?.serial ?? storedSerial;
 
   return (
     <nav className="sidebar">
@@ -34,7 +37,7 @@ export const Sidebar: React.FC = () => {
         {navItems.map((item) => {
           const disabled = item.requiresDevice && !selectedSerial;
           const to = item.requiresDevice && selectedSerial
-            ? `${item.path}/${selectedSerial}${item.suffix || ''}`
+            ? `${item.path}/${encodeURIComponent(selectedSerial)}${item.suffix || ''}`
             : item.path;
 
           return (

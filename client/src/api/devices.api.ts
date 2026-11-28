@@ -12,6 +12,9 @@ export const getDevices = () =>
 export const getDevice = (serial: string) =>
   api.get<ApiResponse<Device>>(`/devices/${serial}`).then((r) => r.data.data);
 
+export const setDeviceName = (serial: string, name: string) =>
+  api.put<ApiResponse<Device>>(`/devices/${encodeURIComponent(serial)}/name`, { name }).then((r) => r.data.data);
+
 export const connectWireless = (host: string, port: number) =>
   api.post<ApiResponse<WirelessResult>>('/devices/connect', { host, port }).then((r) => r.data.data);
 

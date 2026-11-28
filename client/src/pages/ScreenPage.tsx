@@ -41,6 +41,7 @@ export const ScreenPage: React.FC = () => {
   const sourceSize = useRef({ width: 0, height: 0 });
   const pointerDownRef = useRef<PointerState | null>(null);
   const nextSession = useRef(0);
+  const activeRequestId = useRef(0);
   const [session, setSession] = useState<StreamSession | null>(null);
   const [fps, setFps] = useState(30);
   const [bitRate, setBitRate] = useState(4);
@@ -53,14 +54,17 @@ export const ScreenPage: React.FC = () => {
   useEffect(() => {
     if (!session || !hasFrame || !canvasRef.current) return;
     return attachWheelScroll(canvasRef.current, (event) => {
-      if (screenSocket.connected) {
-        screenSocket.emit('input:scroll', { ...event, requestId: session.id });
+      if (screenSocket.connected && activeRequestId.current) {
+        screenSocket.emit('input:scroll', { ...event, requestId: activeRequestId.current });
       }
     });
   }, [serial, session, hasFrame]);
 
   useEffect(() => {
     if (!session || !serial || !canvasRef.current) return;
+    // A device switch also needs a fresh wire ID to reject the previous tablet's packets.
+    const requestId = ++nextSession.current;
+    activeRequestId.current = requestId;
     let active = true;
     let decoder: Awaited<ReturnType<typeof createScreenDecoder>> | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -71,21 +75,22 @@ export const ScreenPage: React.FC = () => {
     setFrameCount(0);
     setActualFps(0);
     sourceSize.current = { width: 0, height: 0 };
+    pointerDownRef.current = null;
     const fail = (error: { message: string; requestId?: number }) => {
       if (!active) return;
-      if (error.requestId !== undefined && error.requestId !== session.id) return;
+      if (error.requestId !== undefined && error.requestId !== requestId) return;
       active = false;
       showToast(error.message, 'error');
       setFrameCount(0);
       setSession(null);
     };
     const metadata = (data: { sourceWidth: number; sourceHeight: number; requestId: number }) => {
-      if (data.requestId !== session.id) return;
+      if (data.requestId !== requestId) return;
       sourceSize.current = { width: data.sourceWidth, height: data.sourceHeight };
     };
     const frame = (data: ArrayBuffer, info: ScreenPacketMetadata) => {
       if (!active || !decoder) return;
-      if (info.requestId !== session.id) return;
+      if (info.requestId !== requestId) return;
       // H.264 packets cannot be discarded individually without breaking decoding.
       if (!info.configuration) submitted++;
       if (++queued > 90 || submitted - decoder.framesProcessed > 90) {
@@ -104,7 +109,7 @@ export const ScreenPage: React.FC = () => {
     const start = () => {
       screenSocket.emit('screen:start', {
         serial,
-        requestId: session.id,
+        requestId,
         fps: session.fps,
         bitRate: session.bitRate * 1000000,
         maxSize: session.maxSize,
@@ -150,6 +155,7 @@ export const ScreenPage: React.FC = () => {
       .catch(fail);
     return () => {
       active = false;
+      activeRequestId.current = 0;
       clearInterval(timer);
       clearTimeout(firstFrameTimer);
       screenSocket.off('connect', start);

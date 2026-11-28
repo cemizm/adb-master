@@ -29,9 +29,9 @@ COPY --from=builder /app/server/dist ./server/dist
 COPY --from=builder /app/client/dist ./client/dist
 
 RUN addgroup -S adbmaster && adduser -S adbmaster -G adbmaster \
-    && mkdir -p /home/adbmaster/.android \
+    && mkdir -p /home/adbmaster/.android /home/adbmaster/.adb-master \
     && chown -R adbmaster:adbmaster /home/adbmaster
 USER adbmaster
-ENV NODE_ENV=production PORT=3000 CORS_ORIGIN=*
+ENV NODE_ENV=production PORT=3000 CORS_ORIGIN=* HOME=/home/adbmaster
 EXPOSE 3000
 CMD ["node", "server/dist/index.js"]

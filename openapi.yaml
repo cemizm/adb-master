@@ -62,6 +62,39 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /devices/{serial}/name:
+    put:
+      tags: [Devices]
+      summary: Set or clear a persistent device display name
+      description: Names are stored on this instance by hardware serial and survive ADB address changes. The device must be connected.
+      parameters:
+        - $ref: "#/components/parameters/Serial"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                  description: Display name; an empty or whitespace-only string clears it.
+      responses:
+        "200":
+          description: Updated device
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceResponse"
+        "400":
+          description: Invalid name or device address
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Device is disconnected or its hardware serial is unavailable
+
   /devices/{serial}/apps:
     get:
       tags: [Apps]
@@ -417,6 +450,12 @@ components:
           type: string
         transportId:
           type: string
+        hardwareSerial:
+          type: string
+          description: Stable hardware serial, when available for the current connection
+        name:
+          type: string
+          description: Optional display name stored on this instance
 
     AppInfo:
       type: object

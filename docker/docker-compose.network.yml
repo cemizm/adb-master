@@ -10,4 +10,9 @@ services:
     environment:
       - PORT=3000
       - CORS_ORIGIN=${CORS_ORIGIN:-*}
+    volumes:
+      - adbmaster_data:/home/adbmaster/.adb-master
     restart: unless-stopped
+
+volumes:
+  adbmaster_data:

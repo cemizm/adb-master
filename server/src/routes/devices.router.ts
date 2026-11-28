@@ -3,6 +3,7 @@ import { deviceService } from '../services/device.service';
 import { validate } from '../middleware/validate';
 import { deviceGuard } from '../middleware/device-guard';
 import { connectBody, disconnectBody } from '../validators/wireless.validator';
+import { deviceNameBody, serialParam } from '../validators/device.validator';
 
 const router = Router();
 
@@ -53,6 +54,15 @@ router.post('/:serial/tcpip', deviceGuard, async (req: Request, res: Response, n
       return;
     }
     res.json({ data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/:serial/name', validate(serialParam, 'params'), validate(deviceNameBody), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const device = await deviceService.setName(req.params.serial as string, req.body.name);
+    res.json({ data: device });
   } catch (err) {
     next(err);
   }

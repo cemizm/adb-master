@@ -18,6 +18,11 @@
   },
   "devices": {
     "title": "Connected Devices",
+    "rename": "Edit name",
+    "name": "Device name",
+    "nameHint": "Leave empty to display the model name again.",
+    "saveName": "Save name",
+    "savingName": "Saving...",
     "noDevices": "No devices connected",
     "state": {
       "device": "Connected",
