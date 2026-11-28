@@ -92,6 +92,8 @@
     "pairInvalid": "Enter the tablet IP, a pairing port from 1 to 65535 and the six-digit code.",
     "connectInvalid": "Enter the tablet IP and a connection port from 1 to 65535.",
     "disconnect": "Disconnect",
+    "autoReconnect": "Automatic WiFi reconnection",
+    "autoReconnectHint": "Remembers this tablet and discovers its new connection port at the saved IP. Disconnect pauses automatic reconnection; Connect WiFi resumes it.",
     "host": "IP Address",
     "port": "Port",
     "connecting": "Connecting...",

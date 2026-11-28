@@ -12,6 +12,7 @@ async function setupDevices(page: Page) {
     { serial: second, hardwareSerial: 'HARDWARE-TWO', name: 'Emir', model: 'Fire', product: 'Fire', transportId: '2', state: 'device' },
   ];
   const messages: { event: string; data: any }[] = [];
+  let publishDevices: () => void = () => { throw new Error('Device socket is not connected'); };
   await page.route('/api/devices', (route) => route.fulfill({ json: { data: devices } }));
   await page.route('**/api/devices/*/name', async (route) => {
     const serial = decodeURIComponent(new URL(route.request().url()).pathname.split('/')[3]);
@@ -31,7 +32,10 @@ async function setupDevices(page: Page) {
       if (message.startsWith('40')) {
         const namespace = message.slice(2).split(',')[0];
         socket.send(`40${namespace},{"sid":"mock-${namespace}"}`);
-        if (namespace === '/devices') socket.send(`42/devices,${JSON.stringify(['devices:changed', devices])}`);
+        if (namespace === '/devices') {
+          publishDevices = () => socket.send(`42/devices,${JSON.stringify(['devices:changed', devices])}`);
+          publishDevices();
+        }
       }
       if (message.startsWith('42/screen,')) {
         const [event, data] = JSON.parse(message.slice(10));
@@ -42,8 +46,21 @@ async function setupDevices(page: Page) {
       }
     });
   });
-  return { devices, messages };
+  return { devices, messages, publishDevices: () => publishDevices() };
 }
+
+test('shows automatic reconnection and keeps the selected tablet after its WiFi port changes', async ({ page }) => {
+  const { devices, publishDevices } = await setupDevices(page);
+  devices[1].autoReconnect = true;
+  await page.goto('/devices');
+  await expect(page.getByText('Automatic WiFi reconnection', { exact: true })).toBeVisible();
+  await page.locator('.device-select').selectOption(second);
+  const newAddress = '192.168.1.43:45001';
+  devices[1].serial = newAddress;
+  publishDevices();
+  await expect(page.locator('.device-select')).toHaveValue(newAddress);
+  await expect(page.locator('.device-card.selected .device-model')).toHaveText('Emir');
+});
 
 test('saves a name on the card and selector, reloads it and can clear it', async ({ page }) => {
   await setupDevices(page);

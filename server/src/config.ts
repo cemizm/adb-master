@@ -15,4 +15,5 @@ export const config = {
   uploadTimeout: 10 * 60 * 1000, // 10 minutes
   uploadDir: path.join(os.tmpdir(), 'adb-master-uploads'),
   deviceNamesPath: path.join(os.homedir(), '.adb-master', 'device-names.json'),
+  wirelessDevicesPath: path.join(os.homedir(), '.adb-master', 'wireless-devices.json'),
 };

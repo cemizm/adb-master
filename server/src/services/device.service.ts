@@ -3,12 +3,13 @@ import { adbService } from './adb.service';
 import { parseDeviceList } from '../utils/adb-parser';
 import { DeviceNames } from './device-names';
 import { AppError } from '../middleware/error-handler';
+import { WirelessDevices, wirelessDevices } from './wireless-devices';
 
 export class DeviceService {
   private cachedDevices: Device[] = [];
   private identities = new Map<string, Promise<string | undefined>>();
 
-  constructor(private names = new DeviceNames()) {}
+  constructor(private names = new DeviceNames(), private wireless: WirelessDevices = wirelessDevices) {}
 
   private hardwareSerial(device: Device): Promise<string | undefined> {
     const key = `${device.serial}/${device.transportId}`;
@@ -42,6 +43,12 @@ export class DeviceService {
       const name = hardwareSerial ? await this.names.get(hardwareSerial) : undefined;
       return { ...device, hardwareSerial, name };
     }));
+    await this.wireless.remember(this.cachedDevices);
+    const targets = await this.wireless.list();
+    this.cachedDevices = this.cachedDevices.map((device) => {
+      const target = targets.find((entry) => `${entry.host}:${entry.port}` === device.serial);
+      return target ? { ...device, autoReconnect: target.enabled } : device;
+    });
     return this.cachedDevices;
   }
 
@@ -71,6 +78,7 @@ export class DeviceService {
     const result = await adbService.execute(['connect', address]);
     const output = result.stdout.trim() || result.stderr.trim();
     const success = output.includes('connected to');
+    if (success) await this.wireless.setEnabled(address, true);
     return { success, message: output };
   }
 
@@ -82,6 +90,7 @@ export class DeviceService {
   }
 
   async disconnectDevice(address: string): Promise<{ success: boolean; message: string }> {
+    await this.wireless.setEnabled(address, false);
     const result = await adbService.execute(['disconnect', address]);
     const output = result.stdout.trim() || result.stderr.trim();
     const success = output.includes('disconnected');

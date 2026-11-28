@@ -8,4 +8,5 @@ export interface Device {
   transportId: string;
   hardwareSerial?: string;
   name?: string;
+  autoReconnect?: boolean;
 }

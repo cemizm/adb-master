@@ -132,6 +132,19 @@ main Wireless debugging screen and enter its connection port. Pairing and
 connection use different ports; the pairing port cannot be reused for this step.
 An already paired tablet can use **Connect WiFi** directly.
 
+After a successful connection, ADB Master remembers the tablet's hardware serial
+and IPv4 address. If it goes offline or changes its wireless-debugging port,
+the server queries that tablet's mDNS endpoint directly and reconnects using the
+existing pairing. This runs every ten seconds, including without an open browser,
+and works inside the Docker bridge network. The current address and
+**Automatic WiFi reconnection** appear on its device card.
+
+**Disconnect** pauses automatic reconnection for that tablet until you use
+**Connect WiFi** again. Saved connections survive server restarts in
+`~/.adb-master/wireless-devices.json`. Wireless debugging must remain enabled;
+reserve the tablet's IP in DHCP. If its IP changes, connect once at the new
+address. No port scan or unencrypted `adb tcpip` fallback is used.
+
 Docker Compose preserves ADB pairing keys in the `adbmaster_adb` volume. Custom
 deployments should persist `/home/adbmaster/.android` as well.
 

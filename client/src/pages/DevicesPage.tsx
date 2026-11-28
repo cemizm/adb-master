@@ -385,6 +385,7 @@ export const DevicesPage: React.FC = () => {
               <div className="device-model">{device.name || device.model}</div>
               {device.name && <div className="device-product">{device.model}</div>}
               <div className="device-serial mono">{device.serial}</div>
+              {device.autoReconnect && <div className="device-product" title={t('devices.autoReconnectHint')}>{t('devices.autoReconnect')}</div>}
               <div className="device-product">{device.product}</div>
             </div>
             <div className="device-card-footer">

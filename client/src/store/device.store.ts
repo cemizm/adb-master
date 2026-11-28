@@ -13,6 +13,7 @@ export const useDeviceStore = create<DeviceStore>((set, get) => ({
   selectedSerial: null,
   setDevices: (devices) => {
     const current = get();
+    const hardwareSerial = current.devices.find((device) => device.serial === current.selectedSerial)?.hardwareSerial;
     set({ devices });
     // Auto-select first device if none selected or selected device disconnected
     if (
@@ -20,7 +21,8 @@ export const useDeviceStore = create<DeviceStore>((set, get) => ({
       (!current.selectedSerial || !devices.find((d) => d.serial === current.selectedSerial))
     ) {
       const online = devices.find((d) => d.state === 'device');
-      set({ selectedSerial: online?.serial || devices[0].serial });
+      const sameTablet = hardwareSerial ? devices.find((device) => device.hardwareSerial === hardwareSerial && device.state === 'device') : undefined;
+      set({ selectedSerial: sameTablet?.serial || online?.serial || devices[0].serial });
     }
     if (devices.length === 0) {
       set({ selectedSerial: null });

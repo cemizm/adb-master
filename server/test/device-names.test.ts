@@ -6,6 +6,7 @@ import { mock, test } from 'node:test';
 import { adbService } from '../src/services/adb.service';
 import { DeviceNames } from '../src/services/device-names';
 import { DeviceService } from '../src/services/device.service';
+import { WirelessDevices } from '../src/services/wireless-devices';
 
 test('persists concurrent names, restores them after restart and clears one without losing another', async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'adb-master-names-'));
@@ -33,14 +34,14 @@ test('keeps names across ADB address changes and restart without assigning them 
   let hardwareSerial = 'TABLET-ONE';
   mock.method(adbService, 'execute', async () => ({ stdout: `List of devices attached\n${address} device model:Fire product:Fire transport_id:${transportId}\n`, stderr: '', exitCode: 0 }));
   const identity = mock.method(adbService, 'executeForDevice', async () => ({ stdout: hardwareSerial, stderr: '', exitCode: 0 }));
-  const devices = new DeviceService(names);
+  const devices = new DeviceService(names, new WirelessDevices(path.join(directory, 'wireless.json')));
   await devices.setName(address, 'Elif');
   assert.equal((await devices.getDevices())[0].name, 'Elif');
   assert.equal(identity.mock.callCount(), 1, 'Hardware identity is cached for this connection');
   address = '192.168.1.20:37947';
   transportId = '2';
   assert.equal((await devices.getDevices())[0].name, 'Elif');
-  const restarted = new DeviceService(new DeviceNames(file));
+  const restarted = new DeviceService(new DeviceNames(file), new WirelessDevices(path.join(directory, 'wireless.json')));
   assert.equal((await restarted.getDevices())[0].name, 'Elif');
   hardwareSerial = 'TABLET-TWO';
   transportId = '3';
