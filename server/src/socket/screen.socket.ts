@@ -9,11 +9,13 @@ export function setupScreenSocket(nsp: Namespace): void {
   nsp.on('connection', (socket) => {
     logger.info(`Screen socket connected: ${socket.id}`);
     let currentStream: ScreenStream | null = null;
+    let currentRequestId: number | undefined;
     let generation = 0;
     const stopStream = () => {
       generation++;
       const previous = currentStream;
       currentStream = null;
+      currentRequestId = undefined;
       return previous?.stop();
     };
 
@@ -37,6 +39,7 @@ export function setupScreenSocket(nsp: Namespace): void {
       if (request !== generation || !socket.connected) return;
       const stream = new ScreenStream();
       currentStream = stream;
+      currentRequestId = parsed.data.requestId;
       stream.on('metadata', (metadata) => {
         if (currentStream === stream)
           socket.emit('screen:metadata', { ...metadata, requestId: parsed.data.requestId });
@@ -53,6 +56,31 @@ export function setupScreenSocket(nsp: Namespace): void {
         void stopStream();
       });
       await stream.start(parsed.data.serial, parsed.data);
+    });
+
+    const scrollSchema = z.object({
+      requestId: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      x: z.number().int().min(0),
+      y: z.number().int().min(0),
+      videoWidth: z.number().int().min(1).max(16384),
+      videoHeight: z.number().int().min(1).max(16384),
+      hScroll: z.number().finite().min(-16).max(16),
+      vScroll: z.number().finite().min(-16).max(16),
+    }).refine((data) => data.x < data.videoWidth && data.y < data.videoHeight);
+
+    socket.on('input:scroll', (data: unknown) => {
+      const parsed = scrollSchema.safeParse(data);
+      if (!parsed.success) {
+        socket.emit('input:error', { message: 'Invalid scroll event' });
+        return;
+      }
+      // Ignore events still in flight from a stopped/replaced stream.
+      if (!currentStream || parsed.data.requestId !== currentRequestId) return;
+      try {
+        currentStream.scroll(parsed.data);
+      } catch (error) {
+        socket.emit('input:error', { message: (error as Error).message });
+      }
     });
 
     // Input via socket — lower latency than REST for interactive use.

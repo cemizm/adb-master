@@ -107,6 +107,8 @@ recordings remain available through their existing interfaces.
   worker, so the existing HTTP deployment also works. Its maximum selectable
   video edge is 1600 pixels; WebCodecs also offers 1920 pixels.
 - Touch, swipe, keyboard and navigation controls remain on the Screen page.
+- Scroll over the video with a mouse wheel or trackpad. Horizontal scrolling and
+  Shift+wheel are supported too; Ctrl/Command+wheel keeps browser zoom behavior.
 - Actual FPS counts decoded frames. Static screens produce fewer frames because
   scrcpy only encodes screen changes; the selected FPS is a ceiling.
 

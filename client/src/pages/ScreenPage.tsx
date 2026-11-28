@@ -6,6 +6,7 @@ import { Button } from '../components/common/Button';
 import { showToast } from '../components/common/Toast';
 import { createScreenDecoder, ScreenPacketMetadata } from '../screen/decoder';
 import { toDeviceCoordinates } from '../screen/coordinates';
+import { attachWheelScroll } from '../screen/wheel';
 import './ScreenPage.css';
 
 const FPS_OPTIONS = [5, 15, 30, 60];
@@ -47,6 +48,16 @@ export const ScreenPage: React.FC = () => {
   const [frameCount, setFrameCount] = useState(0);
   const [actualFps, setActualFps] = useState(0);
   const streaming = session !== null;
+  const hasFrame = frameCount > 0;
+
+  useEffect(() => {
+    if (!session || !hasFrame || !canvasRef.current) return;
+    return attachWheelScroll(canvasRef.current, (event) => {
+      if (screenSocket.connected) {
+        screenSocket.emit('input:scroll', { ...event, requestId: session.id });
+      }
+    });
+  }, [serial, session, hasFrame]);
 
   useEffect(() => {
     if (!session || !serial || !canvasRef.current) return;

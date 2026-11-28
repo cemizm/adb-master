@@ -37,7 +37,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - `middleware/sanitize.ts` blocks dangerous shell commands
   - Services: `adb`, `device`, `device-info`, `app`, `file`, `screen`, `intent`, `input`, `port`, `settings`, `shell`
   - Screen streaming uses a pinned scrcpy server for H.264 video; binary Socket.IO transport preserves every encoded packet
-  - `/screen` namespace also handles low-latency input events (`input:tap`, `input:swipe`, `input:keyevent`, `input:text`)
+  - `/screen` namespace also handles input events (`input:tap`, `input:swipe`, `input:keyevent`, `input:text`); `input:scroll` uses the active scrcpy control channel
   - `relay/relay-client.ts` — connects to relay server for remote access mode; exposes session info via `GET /api/relay/status`
 
 - **Client** (`client/src/`): React 19 + React Router 7 + Zustand state

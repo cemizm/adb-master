@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
-import { createServer } from 'node:net';
+import { createServer, Socket } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { mock, test } from 'node:test';
 import { adbService } from '../src/services/adb.service';
@@ -35,9 +35,17 @@ test('cancelling during push removes its temporary file and never starts a serve
   assert.ok(commands.some((command) => command[0] === 'shell' && command[1] === 'rm'));
 });
 
-test('forwards framed H.264 and removes only its own ADB forward on stop', async (t) => {
+test('forwards video and native scrolling, closes both channels and removes its own ADB forward', async (t) => {
   t.after(() => mock.restoreAll());
+  let videoSocket: Socket | undefined;
+  let connectedControl!: (socket: Socket) => void;
+  const control = new Promise<Socket>((resolve) => { connectedControl = resolve; });
   const server = createServer((socket) => {
+    if (videoSocket) {
+      connectedControl(socket);
+      return;
+    }
+    videoSocket = socket;
     const wire = Buffer.alloc(13 + 12 + 5);
     wire.write('h264', 1);
     wire.writeUInt32BE(800, 5);
@@ -75,7 +83,17 @@ test('forwards framed H.264 and removes only its own ADB forward on stop', async
   assert.deepEqual(dimensions, { width: 800, height: 1280, sourceWidth: 1200, sourceHeight: 1920 });
   assert.deepEqual(data, Buffer.from([0, 0, 0, 1, 0x67]));
   assert.equal(metadata.configuration, true);
+  const controlSocket = await control;
+  const received = once(controlSocket, 'data');
+  stream.scroll({ x: 400, y: 640, videoWidth: 800, videoHeight: 1280, hScroll: 0.5, vScroll: -1 });
+  const [message] = await received;
+  assert.equal(message.toString('hex'), '030000019000000280032005000400f80000000000');
+  const controlClosed = once(controlSocket, 'close');
+  const videoClosed = once(videoSocket!, 'close');
+  controlSocket.resume();
   await stream.stop();
+  await Promise.all([controlClosed, videoClosed]);
+  assert.throws(() => stream.scroll({ x: 0, y: 0, videoWidth: 1, videoHeight: 1, hScroll: 0, vScroll: 1 }), /not ready/);
   assert.equal(child.kill.mock.callCount(), 1);
   assert.ok(commands.some((command) => command.join(' ') === `forward --remove tcp:${port}`));
 });

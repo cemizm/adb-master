@@ -6,6 +6,7 @@ import { createConnection, Socket } from 'net';
 import path from 'path';
 import { adbService } from './adb.service';
 import { ScrcpyProtocol } from './scrcpy-protocol';
+import { ScrollEvent, serializeScrollEvent } from './scrcpy-control';
 
 const { version: SCRCPY_VERSION } = require('../../scrcpy-server.json') as { version: string };
 const SERVER_PATH = path.resolve(__dirname, '../../vendor/scrcpy-server.jar');
@@ -25,6 +26,7 @@ export interface ScreenStreamOptions {
 export class ScreenStream extends EventEmitter {
   private proc: ChildProcess | null = null;
   private socket: Socket | null = null;
+  private controlSocket: Socket | null = null;
   private running = false;
   private serial = '';
   private port: number | null = null;
@@ -70,7 +72,7 @@ export class ScreenStream extends EventEmitter {
         `scid=${id}`,
         'log_level=warn',
         'audio=false',
-        'control=false',
+        'control=true',
         'tunnel_forward=true',
         'send_device_meta=false',
         'send_dummy_byte=true',
@@ -118,6 +120,20 @@ export class ScreenStream extends EventEmitter {
       this.socket.on('data', receive);
       this.socket.on('error', (error) => this.fail(error));
       this.socket.on('close', () => this.fail(new Error('scrcpy video connection closed')));
+      // With audio disabled, the second connection to the same forward is control.
+      // Open it after the video's dummy byte, before the server sends video metadata.
+      const control = createConnection({ host: '127.0.0.1', port: this.port });
+      this.controlSocket = control;
+      control.setNoDelay(true);
+      control.on('error', (error) => this.fail(error));
+      control.on('close', () => this.fail(new Error('scrcpy control connection closed')));
+      control.resume();
+      await new Promise<void>((resolve, reject) => {
+        control.once('connect', resolve);
+        control.once('error', reject);
+        control.once('close', () => reject(new Error('scrcpy control connection closed')));
+      });
+      if (!this.running) return;
       receive(connection.first);
       connection.socket.resume();
     } catch (error) {
@@ -129,6 +145,13 @@ export class ScreenStream extends EventEmitter {
           .catch(() => {});
       }
     }
+  }
+
+  scroll(event: ScrollEvent): void {
+    if (!this.running || this.controlSocket?.readyState !== 'open') {
+      throw new Error('scrcpy control channel is not ready');
+    }
+    this.controlSocket.write(serializeScrollEvent(event));
   }
 
   private async execute(args: string[]): Promise<string> {
@@ -185,6 +208,8 @@ export class ScreenStream extends EventEmitter {
     clearTimeout(this.startupTimer);
     this.socket?.destroy();
     this.socket = null;
+    this.controlSocket?.destroy();
+    this.controlSocket = null;
     this.proc?.kill('SIGTERM');
     this.proc = null;
     await this.removeForward();
