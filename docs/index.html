@@ -766,74 +766,6 @@
       line-height: 2;
     }
 
-    /* ── Remote Access ── */
-    .remote-section { border-top: 1px solid var(--border); }
-
-    .remote-diagram {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      margin: 48px 0 36px;
-    }
-
-    .diagram-node {
-      background: var(--bg-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 18px 22px;
-      text-align: center;
-      min-width: 120px;
-    }
-
-    .diagram-node.accent-border { border-color: rgba(88, 166, 255, 0.5); }
-
-    .diagram-icon { font-size: 1.8rem; margin-bottom: 6px; }
-    .diagram-label { font-size: 0.8rem; font-weight: 600; }
-    .diagram-sub { font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; }
-
-    .diagram-arrow {
-      color: var(--text-muted);
-      font-size: 1.2rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .diagram-arrow .arr-label { font-size: 0.62rem; color: var(--accent); white-space: nowrap; }
-
-    .relay-steps {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-      max-width: 860px;
-      margin: 0 auto;
-    }
-
-    .relay-step {
-      background: var(--bg-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
-    }
-
-    .relay-step-label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--accent);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin-bottom: 10px;
-    }
-
-    .relay-step p {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-top: 8px;
-    }
-
     /* ── Footer ── */
     footer {
       border-top: 1px solid var(--border);
@@ -870,7 +802,6 @@
       .hero { padding: 52px 16px 44px; }
       .container { padding: 0 16px; }
       section { padding: 52px 0; }
-      .relay-steps { grid-template-columns: 1fr; }
       .connect-grid { grid-template-columns: 1fr; }
       .hero-install { font-size: 0.75rem; }
     }
@@ -1282,10 +1213,10 @@
             <div class="case-tag">support engineers</div>
           </div>
         </div>
-        <p class="case-desc">Help users debug Android devices remotely — share a session link, connect over the internet, no physical access needed.</p>
+        <p class="case-desc">Help authorized users debug Android devices through your own VPN or authenticated tunnel.</p>
         <ul class="case-steps">
-          <li><span class="step-num">1</span>Start relay server on VPS or via ngrok on home PC</li>
-          <li><span class="step-num">2</span>Share session URL and optional password with the user</li>
+          <li><span class="step-num">1</span>Connect to the ADB host through WireGuard, a VPN, or Tunely</li>
+          <li><span class="step-num">2</span>Open the ADB Master server URL through that connection</li>
           <li><span class="step-num">3</span>View live device screen and interact remotely</li>
           <li><span class="step-num">4</span>Inspect logs, installed apps, and system settings</li>
           <li><span class="step-num">5</span>Push a fixed APK directly to their device</li>
@@ -1322,7 +1253,7 @@
         <ul class="case-steps">
           <li><span class="step-num">1</span>Install Node.js and ADB on the Pi (arm64 supported)</li>
           <li><span class="step-num">2</span>Connect Android device via USB to the Pi</li>
-          <li><span class="step-num">3</span>Run the relay with ngrok for a public HTTPS tunnel</li>
+          <li><span class="step-num">3</span>Connect through your own VPN or authenticated tunnel</li>
           <li><span class="step-num">4</span>Access your device from any browser, anywhere</li>
           <li><span class="step-num">5</span>Automate maintenance tasks with scheduled shell scripts</li>
         </ul>
@@ -1396,7 +1327,7 @@
           </tr>
           <tr>
             <td class="row-label">Remote access over internet</td>
-            <td class="col-us"><span class="chk">✓</span> Built-in relay server</td>
+            <td class="col-us"><span class="chk">✓</span> Via your own VPN or tunnel</td>
             <td><span class="prt">~</span> Manual SSH tunnel</td>
             <td><span class="crs">✗</span></td>
             <td><span class="chk">✓</span> Paid plan only</td>
@@ -1552,13 +1483,6 @@ cd adb-master && npm start</pre>
       <div class="install-block-label">Docker</div>
       <pre>cd docker && docker compose up -d
 # Server on http://localhost:3000</pre>
-
-      <div style="margin-top:14px;">
-        <div style="font-size:0.85rem; font-weight:600; margin-bottom:8px; color:var(--text-muted);">With ngrok — home server or Raspberry Pi (arm64)</div>
-        <pre>cd docker
-cp .env.example .env          # set NGROK_AUTHTOKEN
-docker compose -f docker-compose.ngrok.yml up -d</pre>
-      </div>
     </div>
 
     <div class="install-block">
@@ -1584,69 +1508,13 @@ adb connect &lt;device-ip&gt;:5555</pre>
   </div>
 </section>
 
-<!-- ─── Remote Access ─── -->
-<section class="remote-section" id="remote">
+<!-- ─── Network Access ─── -->
+<section id="remote">
   <div class="container">
     <div class="section-label">Remote Access</div>
-    <h2 class="section-title">Manage devices from anywhere</h2>
-    <p class="section-desc">The built-in relay server bridges your browser to a local ADB server over the internet — no VPN, no port forwarding on the target device.</p>
-
-    <div class="remote-diagram">
-      <div class="diagram-node">
-        <div class="diagram-icon">🌐</div>
-        <div class="diagram-label">Your Browser</div>
-        <div class="diagram-sub">Any location</div>
-      </div>
-      <div class="diagram-arrow">
-        ⟷
-        <span class="arr-label">HTTPS / WSS</span>
-      </div>
-      <div class="diagram-node accent-border">
-        <div class="diagram-icon">🔀</div>
-        <div class="diagram-label">Relay Server</div>
-        <div class="diagram-sub">VPS or ngrok</div>
-      </div>
-      <div class="diagram-arrow">
-        ⟷
-        <span class="arr-label">WebSocket tunnel</span>
-      </div>
-      <div class="diagram-node">
-        <div class="diagram-icon">💻</div>
-        <div class="diagram-label">ADB Server</div>
-        <div class="diagram-sub">Local PC / Pi</div>
-      </div>
-      <div class="diagram-arrow">
-        ⟷
-        <span class="arr-label">USB / WiFi</span>
-      </div>
-      <div class="diagram-node">
-        <div class="diagram-icon">📱</div>
-        <div class="diagram-label">Android Device</div>
-        <div class="diagram-sub">Attached device</div>
-      </div>
-    </div>
-
-    <div class="relay-steps">
-      <div class="relay-step">
-        <div class="relay-step-label">Step 1 — VPS or ngrok</div>
-        <pre style="font-size:0.76rem;">RELAY_PORT=8080 \
-  npm run dev:relay
-# or: docker compose up -d</pre>
-        <p>Start the relay on a public server. For home servers, use the ngrok Docker setup — no static IP needed.</p>
-      </div>
-      <div class="relay-step">
-        <div class="relay-step-label">Step 2 — Local PC</div>
-        <pre style="font-size:0.76rem;">RELAY_URL=https://your-vps.com \
-RELAY_PASSWORD=secret \
-  npm run dev:server</pre>
-        <p>The server connects to the relay and prints a session code to the console to share with the remote user.</p>
-      </div>
-      <div class="relay-step">
-        <div class="relay-step-label">Step 3 — Remote browser</div>
-        <p style="margin-top:0; font-size:0.85rem; color:var(--text-muted);">Open the client URL from anywhere. Click the connection indicator in the header. Enter the relay URL and session code — done. Full device management, over the internet.</p>
-      </div>
-    </div>
-
+    <h2 class="section-title">Connect through your own network</h2>
+    <p class="section-desc">Use WireGuard, a VPN, or Tunely to reach your ADB Master server. Open its URL in the browser; API requests and live device connections use that same server automatically.</p>
+    <p class="section-desc">Restrict access at the network or authenticated proxy layer. The app has no login and gives connected users ADB control. Reverse proxies must forward /api and /socket.io, including WebSocket upgrades.</p>
   </div>
 </section>
 

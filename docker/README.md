@@ -29,61 +29,19 @@ docker compose -f docker-compose.network.yml exec app adb connect <device-ip>:55
 
 4. Open `http://localhost:3000`
 
-## Relay Server Only
+## Access from another network
 
-To deploy just the relay (for remote access tunneling):
+Use your own WireGuard connection, VPN, or Tunely setup to reach the app's
+published port. Open the same app URL in the browser; API and WebSocket traffic
+use that server automatically. A reverse proxy must forward `/api` and
+`/socket.io`, including WebSocket upgrades.
 
-```bash
-cd docker
-docker compose --profile relay up -d relay
-```
-
-## ngrok Deployment (Home Server / Raspberry Pi)
-
-ngrok creates a public tunnel to your local relay, so remote users can connect without a VPS.
-
-### 1. Get an ngrok authtoken
-
-Sign up at [ngrok.com](https://ngrok.com) and copy your authtoken from the [dashboard](https://dashboard.ngrok.com/get-started/your-authtoken).
-
-### 2. Configure
-
-```bash
-cd docker
-cp .env.example .env
-```
-
-Edit `.env` and set `NGROK_AUTHTOKEN` to your token.
-
-### 3. Start
-
-```bash
-docker compose -f docker-compose.ngrok.yml up -d
-```
-
-### 4. Get the public URL
-
-Open the ngrok inspector at `http://localhost:4040`, or:
-
-```bash
-curl -s http://localhost:4040/api/tunnels | jq '.tunnels[0].public_url'
-```
-
-Share this URL with the remote user.
-
-### 5. Connect
-
-On the PC with the Android device connected:
-
-```bash
-RELAY_URL=<ngrok-url> RELAY_PASSWORD=optional npm run dev:server
-```
-
-The server prints a session code. The remote user enters the ngrok URL and session code in the browser client to connect.
+Access control belongs at the VPN, firewall, or authenticated proxy layer. The
+app has no login and provides ADB control to everyone who can reach it.
 
 ## Raspberry Pi Notes
 
-The Docker images used (`node:20-alpine`, `ngrok/ngrok:latest`) support `linux/arm64`. On a Raspberry Pi 4/5 running a 64-bit OS, everything works out of the box.
+The Docker image used (`node:20-alpine`) supports `linux/arm64`. On a Raspberry Pi 4/5 running a 64-bit OS, everything works out of the box.
 
 If you encounter architecture issues, add `platform: linux/arm64` to the service definitions in the compose file.
 
@@ -94,7 +52,3 @@ If you encounter architecture issues, add `platform: linux/arm64` to the service
 | `PORT` | `3000` | App port |
 | `CORS_ORIGIN` | `*` | Allowed CORS origins |
 | `ADB_PATH` | `adb` | Path to adb binary |
-| `RELAY_PORT` | `8080` | Relay host port |
-| `MAX_SESSIONS` | `50` | Max concurrent relay sessions |
-| `SESSION_TIMEOUT` | `86400000` | Session expiry in ms (24h) |
-| `NGROK_AUTHTOKEN` | — | ngrok auth token (ngrok compose only) |

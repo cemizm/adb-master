@@ -11,12 +11,10 @@ import intentRouter from './intent.router';
 import portRouter from './port.router';
 import inputRouter from './input.router';
 import settingsRouter from './settings.router';
-import relayRouter from './relay.router';
 import appCatalogRouter from './app-catalog.router';
 
 const router = Router();
 
-router.use('/relay', relayRouter);
 router.use('/app-catalog', appCatalogRouter);
 router.use('/devices', devicesRouter);
 router.use('/devices', appsRouter);

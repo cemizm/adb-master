@@ -1,6 +1,6 @@
 # ADB Master
 
-Web interface for managing Android devices via ADB. Control your device from a browser — locally or remotely.
+Web interface for managing Android devices via ADB. Control your device from a browser on your computer, a trusted network, or through your own VPN.
 
 ## Quick Start
 
@@ -89,12 +89,6 @@ See [Installation](#installation) and [Connecting a Device](#connecting-a-device
 - **Saved Filter Presets** — save and load logcat filter combinations
 - **ADB Shell** — interactive terminal with command history
 - **Script Upload** — upload and execute shell scripts
-
-### Remote Access
-- **Relay Server** — run on a VPS to bridge remote clients to a local ADB server
-- **Remote Mode** — connect to any relay from the browser with a session code
-- **Session Display** — when relay is active, the web UI shows the session share URL with a copy button (header badge + connection modal)
-- **Password Protection** — optional password per relay session
 
 ## Install apps from the browser
 
@@ -192,11 +186,9 @@ npm run build
 
 ```
 Client (React + Vite)  ←→  Server (Express + Socket.IO)  ←→  ADB binary
-       ↕                           ↕
-  Relay (optional, on VPS — enables remote access)
 ```
 
-Monorepo with npm workspaces: `server/`, `client/`, and `relay/`.
+Monorepo with npm workspaces: `server/` and `client/`.
 
 ## Prerequisites
 
@@ -260,9 +252,7 @@ npm start            # production mode (http://localhost:3000)
 npm run dev          # dev mode: server + client with hot-reload
 npm run dev:server   # server only (tsx watch)
 npm run dev:client   # client only (vite)
-npm run dev:relay    # relay server only (:8080)
 npm run build        # production build (server + client)
-npm run build:relay  # production build (relay)
 ```
 
 ## Connecting a Device
@@ -280,60 +270,29 @@ adb connect <device-ip>:5555
 
 > **Xiaomi / MIUI / HyperOS users:** If the device connects but **taps, swipes and typing don't work** (Screen and Input pages), enable **"USB debugging (Security settings)"** in Developer Options. This is a *separate* switch from the normal "USB debugging" toggle and is required to simulate input. It can auto-revert and may require a signed-in Xiaomi account and a SIM card to turn on. The app will now show an explanatory error instead of failing silently when this is the cause.
 
-## Remote Access Setup
+## Access over a VPN or Tunnel
 
-For remote device management (e.g., helping another user):
+For access from another location, use your own WireGuard connection, VPN, or
+Tunely setup. Open the ADB Master server's URL through that connection. The
+browser sends API requests and Socket.IO connections to the same server that
+serves the UI; no connection mode or session code is needed.
 
-```bash
-# 1. On VPS — start the relay server
-RELAY_PORT=8080 npm run dev:relay
+If using a reverse proxy, forward both `/api` and `/socket.io`, including
+WebSocket upgrades. Restrict access to authorized users at the network or proxy
+layer: ADB Master itself has no login, and access to the app grants control of
+its connected devices.
 
-# 2. On PC with device — connect to relay
-RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
-# → Session info appears in the web UI (green "Relay" badge in header)
-# → Click the badge or connection indicator to see the share URL and copy it
+## Docker Deployment
 
-# 3. Remote user — open client in browser
-#    Click connection indicator in header
-#    Enter relay URL + session code → Connect
-```
-
-### Docker Deployment
-
-Run the relay in Docker — no Node.js installation required.
-
-**Basic:**
-
-```bash
-cd docker && docker compose up -d
-```
-
-**With ngrok** (for home servers / Raspberry Pi — no VPS needed):
+Build and run the app with Docker:
 
 ```bash
 cd docker
-cp .env.example .env
-# Edit .env — set NGROK_AUTHTOKEN (get one at https://dashboard.ngrok.com)
-docker compose -f docker-compose.ngrok.yml up -d
+docker compose up -d
 ```
 
-Get the public ngrok URL:
-
-```bash
-curl -s http://localhost:4040/api/tunnels | jq '.tunnels[0].public_url'
-```
-
-Works on Raspberry Pi (arm64) out of the box. See [`docker/README.md`](./docker/README.md) for full details.
-
-Environment variables for relay:
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `RELAY_PORT` | `8080` | Relay server port |
-| `MAX_SESSIONS` | `50` | Max concurrent sessions |
-| `SESSION_TIMEOUT` | `86400000` | Session expiry (ms, default 24h) |
-| `RELAY_URL` | — | Relay URL (enables relay mode on server) |
-| `RELAY_PASSWORD` | — | Optional session password |
+Open `http://localhost:3000`. See [`docker/README.md`](./docker/README.md) for USB,
+network ADB, and Raspberry Pi details.
 
 ## API
 
@@ -366,7 +325,6 @@ Key endpoints:
 | PUT | `/api/devices/:serial/settings/:ns` | Update setting |
 | POST | `/api/devices/:serial/intent` | Send intent |
 | POST | `/api/devices/:serial/shell` | Execute command |
-| GET | `/api/relay/status` | Relay session info (if active) |
 
 Real-time events via Socket.IO namespaces: `/devices`, `/logcat`, `/shell`, `/screen`.
 
@@ -379,7 +337,6 @@ adb-master/
 │   ├── routes/          # Express route handlers
 │   ├── middleware/       # device-guard, validate, sanitize
 │   ├── validators/      # Zod request validators
-│   ├── relay/           # Relay client for remote mode
 │   ├── socket/          # Socket.IO handlers
 │   ├── types/           # TypeScript interfaces
 │   └── utils/           # Parsers, logger, command whitelist
@@ -391,33 +348,28 @@ adb-master/
 │   ├── store/           # Zustand state stores
 │   ├── types/           # TypeScript interfaces (mirrors server)
 │   └── i18n/            # en.json, ru.json translations
-├── relay/src/
-│   ├── relay-server.ts  # HTTP + WebSocket relay
-│   ├── session-manager.ts
-│   └── types.ts         # Tunnel protocol types
 ├── openapi.yaml         # API contract
 └── package.json         # Monorepo root
 ```
 
 ## Security
 
-- All ADB calls use `execFile` (not `exec`) — no shell injection possible
-- Device serials validated: `/^[a-zA-Z0-9.:_-]+$/`
-- Package names validated: `/^[a-zA-Z][a-zA-Z0-9_.]*$/`
-- File paths reject `..` traversal
-- Shell inputs sanitized — dangerous characters blocked (`;|`$(){}`)
-- Dangerous commands blocked: `reboot`, `format`, `rm -rf /`, `dd`, `mkfs`
-- Script uploads: max 64KB, line-by-line validation, 5min timeout
-- Relay sessions use UUID tokens with separate agent secrets
-- Optional password protection for remote sessions
+- The REST API and Socket.IO do not require a login. Anyone who can reach the
+  server can use its ADB capabilities. Keep access restricted to trusted users
+  through your firewall, VPN, or an authenticated proxy.
+- Device access uses the ADB host's existing pairing keys and Android ADB
+  permissions.
+- Device serials, package names, and many request bodies have input validation.
+  Command blocklists are safety checks, not an authorization boundary.
+- App downloads require public HTTPS addresses. The F-Droid catalog is verified
+  with its pinned signing certificate and APK checksums; the scrcpy download
+  also uses a pinned SHA-256 checksum.
 
 ## Tech Stack
 
-**Server:** Express, Socket.IO, TypeScript, Zod, Winston, Multer, Sharp
+**Server:** Express, Socket.IO, TypeScript, Zod, Winston, Multer
 
 **Client:** React 19, React Router 7, Vite, Axios, Socket.IO Client, Zustand, i18next, xterm.js
-
-**Relay:** Express, ws (WebSocket), UUID
 
 ## Localization
 

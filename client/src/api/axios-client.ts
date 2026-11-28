@@ -1,25 +1,13 @@
 import axios from 'axios';
-import { useConnectionStore } from '../store/connection.store';
 import { useCommandStore } from '../store/command.store';
 
 const api = axios.create({
+  baseURL: '/api',
   timeout: 45000,
   headers: { 'Content-Type': 'application/json' },
 });
 
 api.interceptors.request.use((config) => {
-  const { mode, relayUrl, sessionId, password } = useConnectionStore.getState();
-
-  if (mode === 'remote' && relayUrl) {
-    config.baseURL = `${relayUrl}/api`;
-    config.headers['x-relay-session'] = sessionId;
-    if (password) {
-      config.headers['x-relay-password'] = password;
-    }
-  } else {
-    config.baseURL = '/api';
-  }
-
   useCommandStore.getState().start();
 
   return config;

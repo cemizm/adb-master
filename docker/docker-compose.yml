@@ -18,21 +18,6 @@ services:
       - adbmaster_adb:/home/adbmaster/.android
     restart: unless-stopped
 
-  relay:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile.relay
-    ports:
-      - "${RELAY_PORT:-8080}:8080"
-    environment:
-      - RELAY_PORT=8080
-      - MAX_SESSIONS=${MAX_SESSIONS:-50}
-      - SESSION_TIMEOUT=${SESSION_TIMEOUT:-86400000}
-      - CORS_ORIGIN=${CORS_ORIGIN:-*}
-    restart: unless-stopped
-    profiles:
-      - relay
-
 volumes:
   adbmaster_data:
   adbmaster_adb:

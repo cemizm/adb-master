@@ -6,7 +6,6 @@ import { Header } from './Header';
 import { AppInstaller } from '../apps/AppInstaller';
 import { useAppInstallerStore } from '../../store/app-installer.store';
 import { useDeviceStore } from '../../store/device.store';
-import { useConnectionStore } from '../../store/connection.store';
 import { devicesSocket } from '../../socket/socket-client';
 import { Device } from '../../types';
 import './AppShell.css';
@@ -24,8 +23,6 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     if (routeSerial) selectDevice(routeSerial);
   }, [routeSerial, selectDevice]);
-  const connectionMode = useConnectionStore((s) => s.mode);
-  const connected = useConnectionStore((s) => s.connected);
 
   useEffect(() => {
     devicesSocket.connect();
@@ -42,7 +39,7 @@ export const AppShell: React.FC = () => {
       devicesSocket.off('devices:changed');
       devicesSocket.disconnect();
     };
-  }, [setDevices, selectDevice, connectionMode, connected]);
+  }, [setDevices, selectDevice]);
 
   return (
     <div className="app-shell">

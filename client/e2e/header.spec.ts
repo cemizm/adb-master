@@ -10,16 +10,36 @@ test('device selector shows "No device" when no devices connected', async ({ pag
   await expect(page.locator('.device-select')).toContainText('No device');
 });
 
-test('connection indicator shows Local mode by default', async ({ page }) => {
-  await expect(page.locator('.connection-indicator')).toContainText('Local');
+test('header contains device and display controls without a connection switcher', async ({ page }) => {
+  await expect(page.locator('.header-right button')).toHaveCount(1);
+  await expect(page.locator('.lang-select')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('clicking connection indicator opens the connection modal', async ({ page }) => {
-  await page.locator('.connection-indicator').click();
-  await expect(page.getByText('Connection')).toBeVisible();
-  // Modal has Local/Remote tab options
-  await expect(page.getByText('Local')).toBeVisible();
-  await expect(page.getByText('Remote')).toBeVisible();
+test('clears old connection credentials and keeps API and sockets on the app origin', async ({ page }) => {
+  await page.routeWebSocket('**/socket.io/**', (socket) => socket.close());
+  await page.route('**/api/devices/AUDIT_DEVICE/apps*', (route) => route.fulfill({ json: { data: [] } }));
+  await page.addInitScript(() => {
+    localStorage.setItem('connection', JSON.stringify({
+      mode: 'remote',
+      relayUrl: 'https://obsolete.invalid',
+      sessionId: 'old-session',
+      password: 'old-password',
+    }));
+  });
+  const requests: string[] = [];
+  const sockets: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  page.on('websocket', (socket) => sockets.push(socket.url()));
+  await page.goto('/apps/AUDIT_DEVICE');
+  await expect(page.locator('.device-select')).toBeVisible();
+  await expect.poll(() => requests.some((url) => new URL(url).pathname === '/api/devices/AUDIT_DEVICE/apps')).toBe(true);
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => localStorage.getItem('connection'))).toBeNull();
+  expect(requests.some((url) => url.includes('obsolete.invalid'))).toBe(false);
+  expect(requests.filter((url) => new URL(url).pathname.startsWith('/api/'))
+    .every((url) => new URL(url).origin === new URL(page.url()).origin)).toBe(true);
+  expect(sockets.every((url) => new URL(url).host === new URL(page.url()).host)).toBe(true);
 });
 
 test('theme toggle button is visible', async ({ page }) => {

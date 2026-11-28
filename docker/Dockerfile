@@ -5,7 +5,6 @@ COPY package.json package-lock.json ./
 COPY client/package.json ./client/
 COPY server/package.json server/scrcpy-server.json ./server/
 COPY server/scripts ./server/scripts
-COPY relay/package.json ./relay/
 RUN npm ci
 
 COPY tsconfig.base.json ./
@@ -22,7 +21,6 @@ COPY package.json package-lock.json ./
 COPY client/package.json ./client/
 COPY server/package.json server/scrcpy-server.json ./server/
 COPY server/scripts ./server/scripts
-COPY relay/package.json ./relay/
 RUN npm ci --omit=dev --workspace server --include-workspace-root=false
 COPY server/licenses ./server/licenses
 COPY --from=builder /app/server/dist ./server/dist

@@ -353,33 +353,6 @@
     "disableStayAwake": "Отключить «Не спать»",
     "loading": "Загрузка настроек..."
   },
-  "connection": {
-    "title": "Подключение",
-    "local": "Локально",
-    "remote": "Удалённое",
-    "relayUrl": "URL ретранслятора",
-    "sessionId": "Код сессии",
-    "password": "Пароль",
-    "connect": "Подключить",
-    "disconnect": "Отключить",
-    "useLocal": "Локальное подключение",
-    "connected": "Подключено",
-    "notConnected": "Не подключено",
-    "agentOffline": "Агент не в сети",
-    "invalidSession": "Неверная сессия",
-    "checking": "Проверка подключения...",
-    "remoteMode": "Удалённое",
-    "localMode": "Локально",
-    "relayActive": "Ретранслятор",
-    "relaySession": "Сессия ретранслятора",
-    "relaySessionInfo": "Сервер подключён к ретранслятору. Поделитесь ссылкой, чтобы другие могли подключиться к вашим устройствам удалённо.",
-    "shareUrl": "Ссылка для доступа",
-    "copied": "Скопировано!",
-    "copy": "Копировать",
-    "relayConnected": "Подключено",
-    "relayDisconnected": "Отключено",
-    "passwordProtected": "Защищено паролем"
-  },
   "command": {
     "inProgress": "Выполнение команды..."
   },
