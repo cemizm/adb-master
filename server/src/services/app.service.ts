@@ -174,7 +174,7 @@ class AppService {
   async installApp(serial: string, apkPath: string): Promise<AppActionResult> {
     const result = await adbService.executeForDevice(serial, ['install', '-r', apkPath], config.uploadTimeout);
     const output = result.stdout + result.stderr;
-    const success = output.includes('Success');
+    const success = result.exitCode === 0 && /(?:^|\n)Success\s*(?:\n|$)/.test(output);
 
     return {
       success,

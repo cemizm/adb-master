@@ -15,7 +15,7 @@ COPY server/tsconfig.json ./server/
 RUN npm run build
 
 FROM node:20-alpine
-RUN apk add --no-cache android-tools
+RUN apk add --no-cache android-tools openssl
 WORKDIR /app
 
 COPY package.json package-lock.json ./

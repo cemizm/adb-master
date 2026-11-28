@@ -3,6 +3,8 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { getDeviceRoute } from '../../device-route';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { AppInstaller } from '../apps/AppInstaller';
+import { useAppInstallerStore } from '../../store/app-installer.store';
 import { useDeviceStore } from '../../store/device.store';
 import { useConnectionStore } from '../../store/connection.store';
 import { devicesSocket } from '../../socket/socket-client';
@@ -16,6 +18,7 @@ export const AppShell: React.FC = () => {
   const deviceRoute = getDeviceRoute(location.pathname);
   const routeSerial = deviceRoute?.serial;
   const routeSerialRef = useRef(routeSerial);
+  const installerOpen = useAppInstallerStore((state) => state.targets.length > 0);
   routeSerialRef.current = routeSerial;
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export const AppShell: React.FC = () => {
           <Outlet key={deviceRoute?.pattern === '/screen/:serial' ? 'screen' : routeSerial} />
         </div>
       </div>
+      {installerOpen && <AppInstaller />}
     </div>
   );
 };

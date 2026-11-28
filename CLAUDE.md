@@ -39,6 +39,8 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - Screen streaming uses a pinned scrcpy server for H.264 video; binary Socket.IO transport preserves every encoded packet
   - Device display names are stored by hardware serial in `~/.adb-master/device-names.json`; the Docker mount keeps them across container replacement
   - `/devices/pair` handles wireless debugging codes; the browser follows pairing with a connection to the tablet's separate connection port
+  - `app-catalog.service.ts` authenticates the F-Droid index (pinned signer via OpenSSL) and chooses stable APKs by Android SDK/ABI; cache lives in `~/.adb-master/fdroid/`
+  - `apk-download.ts` streams bounded public HTTPS downloads with DNS pinning and per-redirect address validation; `remote-apk.service.ts` removes temporary APKs after installation/failure
   - `/screen` namespace also handles input events (`input:tap`, `input:swipe`, `input:keyevent`, `input:text`); `input:scroll` uses the active scrcpy control channel
   - `relay/relay-client.ts` — connects to relay server for remote access mode; exposes session info via `GET /api/relay/status`
 
@@ -52,6 +54,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - `store/connection.store.ts` — local/remote connection mode with localStorage persistence
   - `device-route.ts` maps device pages for header selection; the current URL determines the device shown in the header and sidebar
   - Header shows relay session badge when server is connected to a relay; Connection Modal shows share URL with copy button
+  - `components/apps/AppInstaller.tsx` is shared by tablet cards, bulk selection and Applications; mounted outside the device-keyed Outlet so pending installs keep their original targets
 
 - **Relay** (`relay/src/`): WebSocket tunnel server for remote access
   - Session management with UUID tokens

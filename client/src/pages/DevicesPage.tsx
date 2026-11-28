@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDeviceStore } from '../store/device.store';
 import { Badge } from '../components/common/Badge';
@@ -7,7 +7,7 @@ import { Modal } from '../components/common/Modal';
 import { PairDeviceModal } from '../components/common/PairDeviceModal';
 import { connectWireless, disconnectWireless, enableTcpip, getDevices, setDeviceName } from '../api/devices.api';
 import { Device } from '../types';
-import { installApk } from '../api/apps.api';
+import { useAppInstallerStore } from '../store/app-installer.store';
 import { executeCommand } from '../api/shell.api';
 import { rebootDevice } from '../api/device-info.api';
 import './DevicesPage.css';
@@ -63,7 +63,7 @@ export const DevicesPage: React.FC = () => {
   const [commandInput, setCommandInput] = useState('');
   const [bulkRunning, setBulkRunning] = useState(false);
   const [bulkResults, setBulkResults] = useState<BulkResult[] | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const openInstaller = useAppInstallerStore((state) => state.open);
 
   const onlineDevices = devices.filter((d) => d.state === 'device');
   const allOnlineSelected = onlineDevices.length > 0 && onlineDevices.every((d) => selectedSerials.has(d.serial));
@@ -100,20 +100,6 @@ export const DevicesPage: React.FC = () => {
     const success = mapped.filter((r) => r.status === 'fulfilled').length;
     setTcpipMessage(t('devices.bulkComplete', { success, total: mapped.length }));
     setTimeout(() => setTcpipMessage(''), 5000);
-  };
-
-  const handleBulkInstall = async (file: File) => {
-    const serials = [...selectedList];
-    setBulkRunning(true);
-    setBulkResults(null);
-    try {
-      const results = await Promise.allSettled(
-        serials.map((serial) => installApk(serial, file))
-      );
-      showResults(results, serials);
-    } finally {
-      setBulkRunning(false);
-    }
   };
 
   const handleBulkCommand = async () => {
@@ -312,23 +298,12 @@ export const DevicesPage: React.FC = () => {
 
       {selectedSerials.size > 0 && (
         <div className="bulk-toolbar">
-          <input
-            type="file"
-            ref={fileInputRef}
-            accept=".apk"
-            className="bulk-file-input"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleBulkInstall(file);
-              e.target.value = '';
-            }}
-          />
           <Button
             size="sm"
             disabled={bulkRunning}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => openInstaller(onlineDevices.filter((device) => selectedSerials.has(device.serial)))}
           >
-            {t('devices.bulkInstall')}
+            {t('installer.title')}
           </Button>
           <div className="bulk-command-group">
             <input
@@ -413,6 +388,13 @@ export const DevicesPage: React.FC = () => {
               <div className="device-product">{device.product}</div>
             </div>
             <div className="device-card-footer">
+              <Button
+                size="sm"
+                disabled={device.state !== 'device'}
+                onClick={(event) => { event.stopPropagation(); openInstaller([device]); }}
+              >
+                {t('installer.title')}
+              </Button>
               <Button
                 size="sm"
                 variant="secondary"

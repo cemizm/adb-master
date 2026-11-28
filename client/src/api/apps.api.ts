@@ -1,5 +1,14 @@
 import api from './axios-client';
-import { AppInfo, AppActionResult, AppPermission, ApiResponse } from '../types';
+import { AppInfo, AppActionResult, AppPermission, ApiResponse, CatalogResult } from '../types';
+
+export const getCatalog = (q: string, category: string, page: number) =>
+  api.get<ApiResponse<CatalogResult>>('/app-catalog', { params: { q, category, page }, timeout: 6 * 60 * 1000 }).then((response) => response.data.data);
+
+export const installFromUrl = (serial: string, url: string) =>
+  api.post<ApiResponse<AppActionResult>>(`/devices/${serial}/apps/install-url`, { url }, { timeout: 16 * 60 * 1000 }).then((response) => response.data.data);
+
+export const installFromCatalog = (serial: string, packageName: string) =>
+  api.post<ApiResponse<AppActionResult>>(`/devices/${serial}/apps/install-catalog`, { packageName }, { timeout: 22 * 60 * 1000 }).then((response) => response.data.data);
 
 export const getApps = (serial: string, type: string = 'all') =>
   api

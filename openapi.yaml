@@ -140,6 +140,147 @@ paths:
         "409":
           description: Device is disconnected or its hardware serial is unavailable
 
+  /app-catalog:
+    get:
+      tags: [Apps]
+      summary: Search the authenticated F-Droid app catalog
+      description: The initial request downloads and caches the signed repository index. Returns stable builds only; compatibility is resolved separately per tablet during installation.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200, default: "" }
+        - name: category
+          in: query
+          schema: { type: string, maxLength: 100, default: "" }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+      responses:
+        "200":
+          description: A page of matching apps and the available categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [apps, total, page, pageSize, updatedAt, categories]
+                    properties:
+                      apps:
+                        type: array
+                        items: { $ref: "#/components/schemas/CatalogApp" }
+                      total: { type: integer }
+                      page: { type: integer }
+                      pageSize: { type: integer, enum: [24] }
+                      updatedAt: { type: integer, description: Signed repository timestamp in milliseconds }
+                      categories:
+                        type: array
+                        items: { type: string }
+        "400":
+          description: Invalid search parameters
+        "502":
+          description: No current verified catalog is available
+
+  /devices/{serial}/apps/install:
+    post:
+      tags: [Apps]
+      summary: Upload and install a single APK
+      parameters:
+        - $ref: "#/components/parameters/Serial"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [apk]
+              properties:
+                apk: { type: string, format: binary, description: Single APK up to 500 MB }
+      responses:
+        "200":
+          description: ADB result; check data.success for installation failure
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppActionResponse" }
+        "400":
+          description: No APK was uploaded
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Tablet is not connected
+
+  /devices/{serial}/apps/install-url:
+    post:
+      tags: [Apps]
+      summary: Download a direct APK URL on the server and install it
+      description: Public HTTPS destinations only, with at most five redirects, a 500 MB limit and a five-minute download timeout. Temporary files are removed after completion or failure.
+      parameters:
+        - $ref: "#/components/parameters/Serial"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri, maxLength: 4096, description: Direct public HTTPS APK link without user credentials or a fragment }
+      responses:
+        "200":
+          description: ADB result; check data.success for installation failure
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppActionResponse" }
+        "400":
+          description: Invalid or non-public download URL
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Tablet is not connected
+        "413":
+          description: APK exceeds the size limit
+        "422":
+          description: URL did not return an APK
+        "502":
+          description: Download server failed
+
+  /devices/{serial}/apps/install-catalog:
+    post:
+      tags: [Apps]
+      summary: Install a compatible stable APK from F-Droid
+      description: Resolves the package, APK URL and SHA-256 from the authenticated server catalog. Chooses the newest stable build matching the tablet Android SDK and CPU ABI. The caller cannot override the URL or checksum.
+      parameters:
+        - $ref: "#/components/parameters/Serial"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [packageName]
+              properties:
+                packageName: { type: string, maxLength: 255, pattern: "^[a-zA-Z][a-zA-Z0-9_.]*$" }
+      responses:
+        "200":
+          description: ADB result; check data.success for installation failure
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppActionResponse" }
+        "400":
+          description: Invalid package name
+        "404":
+          description: Tablet or catalog app not found
+        "409":
+          description: Tablet is not connected
+        "413":
+          description: APK exceeds the size limit
+        "422":
+          description: No compatible stable APK or checksum mismatch
+        "502":
+          description: Catalog or download server unavailable
+
   /devices/{serial}/apps:
     get:
       tags: [Apps]
@@ -526,6 +667,20 @@ components:
         enabled:
           type: boolean
 
+    CatalogApp:
+      type: object
+      required: [packageName, name, summary, categories, versionName, sizeBytes, url]
+      properties:
+        packageName: { type: string }
+        name: { type: string }
+        summary: { type: string }
+        categories:
+          type: array
+          items: { type: string }
+        versionName: { type: string, description: Newest stable catalog version; an older compatible build may be installed }
+        sizeBytes: { type: integer }
+        url: { type: string, format: uri, description: F-Droid package details page }
+
     AppActionResult:
       type: object
       properties:
@@ -533,7 +688,7 @@ components:
           type: boolean
         action:
           type: string
-          enum: [uninstall, disable, force-stop]
+          enum: [install, uninstall, disable, force-stop, clear-data, clear-cache, launch, grant, revoke, backup, restore]
         message:
           type: string
 

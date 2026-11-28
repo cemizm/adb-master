@@ -5,7 +5,9 @@ import path from 'path';
 import { appService } from '../services/app.service';
 import { deviceGuard } from '../middleware/device-guard';
 import { validate } from '../middleware/validate';
-import { appTypeQuery, packageNameParam, permissionBody } from '../validators/app.validator';
+import { appTypeQuery, packageNameParam, permissionBody, installUrlBody, installCatalogBody } from '../validators/app.validator';
+import { remoteApkService } from '../services/remote-apk.service';
+import { appCatalogService } from '../services/app-catalog.service';
 import { config } from '../config';
 
 const router = Router();
@@ -85,6 +87,20 @@ router.post(
     }
   }
 );
+
+router.post('/:serial/apps/install-url', deviceGuard, validate(installUrlBody), async (req, res, next) => {
+  try {
+    res.json({ data: await remoteApkService.install(req.params.serial as string, req.body.url) });
+  } catch (error) { next(error); }
+});
+
+router.post('/:serial/apps/install-catalog', deviceGuard, validate(installCatalogBody), async (req, res, next) => {
+  try {
+    const serial = req.params.serial as string;
+    const apk = await appCatalogService.resolve(serial, req.body.packageName);
+    res.json({ data: await remoteApkService.install(serial, apk.url, apk.sha256) });
+  } catch (error) { next(error); }
+});
 
 router.delete(
   '/:serial/apps/:packageName',

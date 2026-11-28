@@ -4,7 +4,7 @@ Web interface for managing Android devices via ADB. Control your device from a b
 
 ## Quick Start
 
-**Prerequisites:** [Node.js](https://nodejs.org) >= 20 and [ADB](https://developer.android.com/tools/adb) on your PATH (`adb version` should work).
+**Prerequisites:** [Node.js](https://nodejs.org) >= 20 and [ADB](https://developer.android.com/tools/adb) on your PATH (`adb version` should work). The F-Droid catalog also requires OpenSSL (`openssl version`); the Docker image includes it.
 
 **One-line install** (Mac / Linux — installs git, Node.js, and ADB if missing, then clones and builds):
 
@@ -45,7 +45,9 @@ See [Installation](#installation) and [Connecting a Device](#connecting-a-device
 
 ### App Management
 - **Browse Apps** — list installed apps with filters (user, system, preinstalled)
-- **Install APK** — upload and install APK files with progress tracking
+- **App Catalog** — search and browse F-Droid by name, package or category; install a compatible stable APK directly on one or several tablets
+- **Install from URL** — paste a direct HTTPS APK link (including GitHub release downloads); the server downloads and installs it
+- **Upload APK** — choose or drop a local APK; see upload progress and per-tablet installation results
 - **Uninstall / Disable / Force Stop** — manage app lifecycle
 - **Launch Apps** — start any app from the browser
 - **Clear Data** — wipe app data and cache
@@ -93,6 +95,37 @@ See [Installation](#installation) and [Connecting a Device](#connecting-a-device
 - **Remote Mode** — connect to any relay from the browser with a session code
 - **Session Display** — when relay is active, the web UI shows the session share URL with a copy button (header badge + connection modal)
 - **Password Protection** — optional password per relay session
+
+## Install apps from the browser
+
+Click **Install apps** on a tablet card or the Applications page. To install on
+both tablets, select their checkboxes on Devices and use the same button in the
+bulk toolbar. The dialog lists the target tablets before anything is installed.
+
+- **F-Droid catalog:** search by app name/package or filter by category, select
+  an app and click Install. The server chooses the newest stable version that
+  supports each tablet's Android SDK and CPU architecture. The displayed version
+  is the newest catalog version; an older compatible build may be installed.
+- **APK URL:** paste a public HTTPS link to the APK itself, such as a GitHub
+  release asset. Redirects are supported. A download website or Google Play
+  product page is not a direct APK link.
+- **Upload APK:** choose or drop a single APK up to 500 MB. Upload progress and
+  installation status are shown separately.
+
+Results stay visible for each tablet; **Retry failed tablets** retries failures
+without reinstalling on tablets that already succeeded. Installation updates an
+existing app with `adb install -r`; Android still enforces signature and version
+compatibility. APK bundles (`.apks`, `.xapk`) and Google Play account downloads are
+not supported. F-Droid is a catalog of free and open source apps, so commercial
+Play Store apps generally need a direct APK from their publisher.
+
+The server verifies F-Droid's signed `entry.jar` against the pinned repository
+certificate, verifies the index hash and checks the downloaded APK's SHA-256
+before installing. The index is cached under `~/.adb-master/fdroid/` and refreshed
+at most every six hours; an authenticated cache can be used during an outage
+until it expires after 14 days. Temporary APKs are removed after installation or
+failure. URL downloads allow public HTTPS destinations only, including after
+redirects, and have a five-minute download timeout and a 500 MB size limit.
 
 ## Pair wireless debugging in the browser
 
@@ -169,6 +202,7 @@ Monorepo with npm workspaces: `server/`, `client/`, and `relay/`.
 
 - **Node.js** >= 20
 - **ADB** installed and on PATH (`adb version` should work)
+- **OpenSSL** on PATH for F-Droid catalog signature verification (`openssl version`); included in the Docker image
 
 > **Windows users:** Use [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) or [Docker](#docker-deployment). The install script supports Mac and Linux only.
 
@@ -317,6 +351,9 @@ Key endpoints:
 | GET | `/api/devices/:serial/bugreport` | Capture bugreport |
 | GET | `/api/devices/:serial/apps` | List installed apps |
 | POST | `/api/devices/:serial/apps/install` | Install APK |
+| GET | `/api/app-catalog` | Search F-Droid apps and categories |
+| POST | `/api/devices/:serial/apps/install-url` | Download and install a direct APK URL |
+| POST | `/api/devices/:serial/apps/install-catalog` | Install a compatible F-Droid app |
 | GET | `/api/devices/:serial/apps/:pkg/permissions` | App permissions |
 | GET | `/api/devices/:serial/apps/:pkg/apk` | Extract APK |
 | GET | `/api/devices/:serial/files` | Browse files |

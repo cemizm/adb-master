@@ -1,0 +1,43 @@
+.installer { width: min(960px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: var(--color-bg-secondary); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); outline: none; }
+.installer-header, .installer-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 24px; }
+.installer-header h2 { font-size: 20px; }
+.installer-header p, .installer-hint, .installer-footer small { font-size: 13px; color: var(--color-text-secondary); }
+.installer-targets { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 24px 16px; }
+.installer-target { padding: 6px 10px; background: var(--color-accent-light); border-radius: var(--radius-md); font-size: 13px; }
+.installer-target small { color: var(--color-text-secondary); margin-left: 6px; font-family: var(--font-mono); }
+.installer-tabs { display: flex; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--color-border); }
+.installer-tabs button { padding: 12px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; }
+.installer-tabs button[aria-selected=true] { color: var(--color-accent); border-bottom-color: var(--color-accent); }
+.installer-body { overflow: auto; padding: 20px 24px; min-height: 230px; }
+.installer-search { display: flex; gap: 10px; margin: 16px 0; }
+.installer input:not([type=file]), .installer select { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-primary); color: var(--color-text-primary); font: inherit; min-width: 0; }
+.installer-search input { flex: 1; }
+.installer-search select { max-width: 240px; }
+.installer-catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.catalog-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.catalog-card.chosen { border-color: var(--color-accent); background: var(--color-accent-light); }
+.catalog-app-heading { display: flex; align-items: center; gap: 10px; }
+.catalog-app-heading h3 { font-size: 15px; overflow-wrap: anywhere; }
+.catalog-app-heading small, .catalog-card p { font-size: 12px; color: var(--color-text-secondary); }
+.catalog-monogram { flex-shrink: 0; display: grid; place-items: center; width: 38px; height: 38px; background: var(--color-bg-tertiary); color: var(--color-accent); border-radius: var(--radius-md); font-size: 22px; font-weight: 600; }
+.catalog-card p { flex: 1; }
+.catalog-card code { font-size: 10px; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.catalog-card-actions, .installer-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+.installer-pagination { margin-top: 18px; }
+.installer-loading { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 36px 0; color: var(--color-text-secondary); font-size: 14px; }
+.installer-url { display: grid; gap: 12px; }
+.installer-dropzone { display: flex; flex-direction: column; gap: 16px; align-items: center; padding: 30px; border: 2px dashed var(--color-border); border-radius: var(--radius-md); text-align: center; }
+.installer-dropzone strong { overflow-wrap: anywhere; }
+.installer-dropzone small { color: var(--color-text-secondary); }
+.installer-error { color: var(--color-danger); margin-top: 12px; overflow-wrap: anywhere; font-size: 13px; }
+.installer-results { display: grid; gap: 8px; margin-bottom: 20px; }
+.installer-result { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 13px; }
+.installer-result small { flex-basis: 100%; overflow-wrap: anywhere; }
+.installer-result.success { border-color: var(--color-success); color: var(--color-success); }
+.installer-result.error { border-color: var(--color-danger); color: var(--color-danger); }
+.installer-footer { border-top: 1px solid var(--color-border); }
+.installer-footer > div { flex: 1; min-width: 0; }
+.installer-footer strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.installer button:disabled { cursor: default; opacity: .6; }
+@media (max-width: 740px) { .installer-catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); } .installer-search, .installer-footer { flex-wrap: wrap; } .installer-footer > div { flex-basis: 100%; } }
+@media (max-width: 480px) { .installer-catalog { grid-template-columns: minmax(0, 1fr); } .installer-header, .installer-footer, .installer-body { padding: 16px; } .installer-targets { padding: 0 16px 12px; } .installer-target small { display: block; margin: 0; } .installer-tabs { padding: 0 16px; } .installer-search select { max-width: 100%; width: 100%; } .installer-dropzone input { max-width: 100%; } }

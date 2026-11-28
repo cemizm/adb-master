@@ -2,7 +2,9 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AppInfo, AppType, AppPermission } from '../types';
-import { getApps, uninstallApp, disableApp, stopApp, installApk, clearAppData, clearAppCache, launchApp, extractApk, backupApp, restoreApp, getPermissions, grantPermission, revokePermission } from '../api/apps.api';
+import { getApps, uninstallApp, disableApp, stopApp, clearAppData, clearAppCache, launchApp, extractApk, backupApp, restoreApp, getPermissions, grantPermission, revokePermission } from '../api/apps.api';
+import { useAppInstallerStore } from '../store/app-installer.store';
+import { useDeviceStore } from '../store/device.store';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { SearchInput } from '../components/common/SearchInput';
@@ -33,21 +35,23 @@ export const AppsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [modal, setModal] = useState<{ type: 'remove' | 'disable'; app: AppInfo } | null>(null);
-  const [installing, setInstalling] = useState(false);
-  const [installProgress, setInstallProgress] = useState(0);
+  const openInstaller = useAppInstallerStore((state) => state.open);
+  const installRevision = useAppInstallerStore((state) => state.revision);
+  const devices = useDeviceStore((state) => state.devices);
   const [permissionsModal, setPermissionsModal] = useState<{ app: AppInfo; permissions: AppPermission[]; loading: boolean } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const restoreInputRef = useRef<HTMLInputElement>(null);
   const [restoreTarget, setRestoreTarget] = useState<AppInfo | null>(null);
 
   useEffect(() => {
     if (!serial) return;
+    let active = true;
     setLoading(true);
     getApps(serial)
-      .then(setApps)
-      .catch((err) => showToast(err.message, 'error'))
-      .finally(() => setLoading(false));
-  }, [serial]);
+      .then((data) => { if (active) setApps(data); })
+      .catch((err) => { if (active) showToast(err.message, 'error'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [serial, installRevision]);
 
   const filtered = useMemo(() => {
     return apps.filter((app) => {
@@ -119,30 +123,6 @@ export const AppsPage: React.FC = () => {
     setModal(null);
   };
 
-  const handleInstall = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !serial) return;
-    e.target.value = '';
-
-    setInstalling(true);
-    setInstallProgress(0);
-    try {
-      const result = await installApk(serial, file, setInstallProgress);
-      showToast(result.message, result.success ? 'success' : 'error');
-      if (result.success) {
-        setLoading(true);
-        getApps(serial)
-          .then(setApps)
-          .catch((err) => showToast(err.message, 'error'))
-          .finally(() => setLoading(false));
-      }
-    } catch (err: any) {
-      showToast(err.message, 'error');
-    } finally {
-      setInstalling(false);
-    }
-  };
-
   const handleRestore = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !serial || !restoreTarget) return;
@@ -194,15 +174,6 @@ export const AppsPage: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="page loading-page">
-        <Spinner size={32} />
-        <p>{t('apps.loading')}</p>
-      </div>
-    );
-  }
-
   return (
     <div className="page">
       <h2 className="page-title">{t('apps.title')}</h2>
@@ -221,13 +192,6 @@ export const AppsPage: React.FC = () => {
           ))}
         </div>
         <input
-          ref={fileInputRef}
-          type="file"
-          accept=".apk"
-          style={{ display: 'none' }}
-          onChange={handleInstall}
-        />
-        <input
           ref={restoreInputRef}
           type="file"
           accept=".ab"
@@ -237,14 +201,14 @@ export const AppsPage: React.FC = () => {
         <Button
           variant="primary"
           size="sm"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={installing}
+          onClick={() => openInstaller(devices.filter((device) => device.serial === serial))}
+          disabled={!devices.some((device) => device.serial === serial && device.state === 'device')}
         >
-          {installing ? `${t('apps.installing')} ${installProgress}%` : t('apps.install')}
+          {t('installer.title')}
         </Button>
       </div>
 
-      {filtered.length === 0 ? (
+      {loading ? <div className="loading-page"><Spinner size={32} /><p>{t('apps.loading')}</p></div> : filtered.length === 0 ? (
         <div className="empty-state">{t('apps.empty')}</div>
       ) : (
         <div className="apps-list">
