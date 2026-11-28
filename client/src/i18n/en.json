@@ -341,11 +341,16 @@
     "title": "Screen Stream",
     "start": "Start Stream",
     "stop": "Stop Stream",
-    "fps": "FPS",
+    "fps": "Max. FPS",
     "quality": "Quality",
     "scale": "Scale",
     "frames": "frames",
     "placeholder": "Press Start Stream to begin",
-    "waiting": "Waiting for first frame..."
+    "waiting": "Waiting for first frame...",
+    "bitRate": "Bitrate",
+    "maxSize": "Max. size",
+    "decoderSlow": "Video decoding cannot keep up. Reduce the resolution or frame rate.",
+    "disconnected": "The screen stream was disconnected.",
+    "noVideo": "No video could be decoded. Try a lower resolution or restart the stream."
   }
 }

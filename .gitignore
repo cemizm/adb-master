@@ -1,4 +1,5 @@
 node_modules
+server/vendor/
 .claude
 client/dist
 server/dist
@@ -8,4 +9,6 @@ relay/dist
 .idea
 .vscode
 client/node_modules
+client/test-results/
+client/playwright-report/
 .playwright-mcp

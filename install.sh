@@ -3,7 +3,7 @@
 # Requirements: curl, tar (standard on macOS and any Linux distro)
 set -euo pipefail
 
-REPO_ARCHIVE="https://github.com/devapro/adb-master/archive/refs/heads/main.tar.gz"
+REPO_ARCHIVE="https://github.com/cemizm/adb-master/archive/refs/heads/main.tar.gz"
 INSTALL_DIR="adb-master"
 NODE_LTS_MAJOR=22
 

@@ -36,7 +36,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - `middleware/device-guard.ts` checks device serial exists before route handlers
   - `middleware/sanitize.ts` blocks dangerous shell commands
   - Services: `adb`, `device`, `device-info`, `app`, `file`, `screen`, `intent`, `input`, `port`, `settings`, `shell`
-  - Screen streaming uses `sharp` for PNG→JPEG conversion (5-15x smaller frames); binary Socket.IO transport
+  - Screen streaming uses a pinned scrcpy server for H.264 video; binary Socket.IO transport preserves every encoded packet
   - `/screen` namespace also handles low-latency input events (`input:tap`, `input:swipe`, `input:keyevent`, `input:text`)
   - `relay/relay-client.ts` — connects to relay server for remote access mode; exposes session info via `GET /api/relay/status`
 
@@ -44,7 +44,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
   - Pages: Devices, Device Info, Apps, Files, Network, Logcat, Terminal, Input, Screen, Settings
   - API layer in `api/` uses Axios with dynamic baseURL (local `/api` or remote relay)
   - Socket.IO client in `socket/socket-client.ts` — 4 connections, supports local + remote mode
-  - Screen page: receives binary JPEG frames, decodes off-thread via `createImageBitmap`, sends input via socket
+  - Screen page: decodes H.264 with WebCodecs on HTTPS/localhost or TinyH264 on LAN HTTP; sends input via socket
   - Theming via CSS custom properties in `theme/global.css` (`data-theme` attribute)
   - i18n via i18next — translations in `i18n/en.json` and `i18n/ru.json`
   - `store/connection.store.ts` — local/remote connection mode with localStorage persistence
@@ -75,7 +75,7 @@ RELAY_URL=https://your-vps.com RELAY_PASSWORD=optional npm run dev:server
 - `server/src/utils/adb-parser.ts` — parse `adb devices` and logcat output
 - `server/src/relay/relay-client.ts` — relay tunnel client for remote access + session info API
 - `server/src/routes/relay.router.ts` — relay status endpoint (`GET /api/relay/status`)
-- `server/src/socket/screen.socket.ts` — screen streaming (JPEG frames) + socket-based input
+- `server/src/socket/screen.socket.ts` — screen streaming (scrcpy H.264 packets) + socket-based input
 - `client/src/App.tsx` — routing configuration
 - `client/src/components/layout/AppShell.tsx` — main layout + device socket listener
 - `client/src/store/device.store.ts` — selected device state

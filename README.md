@@ -9,13 +9,13 @@ Web interface for managing Android devices via ADB. Control your device from a b
 **One-line install** (Mac / Linux — installs git, Node.js, and ADB if missing, then clones and builds):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/devapro/adb-master/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/cemizm/adb-master/main/install.sh | bash
 ```
 
 **Or install manually:**
 
 ```bash
-git clone https://github.com/devapro/adb-master.git
+git clone https://github.com/cemizm/adb-master.git
 cd adb-master
 npm install      # install all workspace dependencies
 npm run build    # build server + client
@@ -64,7 +64,7 @@ See [Installation](#installation) and [Connecting a Device](#connecting-a-device
 ### Screen
 - **Screenshot Capture** — take screenshots, preview, and download as PNG
 - **Screen Recording** — start/stop recording with timer, download as MP4
-- **Live Screen Stream** — real-time device screen in the browser (1–30 fps); JPEG compression via `sharp` for fast transfer, binary Socket.IO transport, off-thread decoding
+- **Live Screen Stream** — scrcpy H.264 video in the browser (up to 60 fps, device-dependent), adjustable bitrate and capture resolution
 - **Interactive Control** — click to tap, drag to swipe, type to send text; Home/Back/Recents/Volume key bar; low-latency input via WebSocket
 
 ### Network
@@ -94,6 +94,35 @@ See [Installation](#installation) and [Connecting a Device](#connecting-a-device
 - **Session Display** — when relay is active, the web UI shows the session share URL with a copy button (header badge + connection modal)
 - **Password Protection** — optional password per relay session
 
+## Screen streaming in this fork
+
+The Screen page uses scrcpy 3.3.4 instead of repeated PNG screenshots. The
+Android device encodes H.264 video; the Node.js server forwards encoded packets
+through the existing Socket.IO connection. App management, screenshots and screen
+recordings remain available through their existing interfaces.
+
+- Default: 30 fps maximum, 4 Mbit/s, longest video edge limited to 1280 pixels.
+- Frame rate, bitrate and capture resolution can be changed while streaming.
+- HTTPS/localhost uses WebCodecs. Plain LAN HTTP uses a TinyH264 WebAssembly
+  worker, so the existing HTTP deployment also works. Its maximum selectable
+  video edge is 1600 pixels; WebCodecs also offers 1920 pixels.
+- Touch, swipe, keyboard and navigation controls remain on the Screen page.
+- Actual FPS counts decoded frames. Static screens produce fewer frames because
+  scrcpy only encodes screen changes; the selected FPS is a ceiling.
+
+`npm install` downloads the pinned scrcpy server and verifies its SHA-256 digest.
+The Docker image includes it too. The server is temporarily pushed to the tablet
+at stream startup and executed through ADB; no Android app installation or root
+is needed. Stopping the stream closes its connection and removes its ADB forward.
+The existing ADB pairing keys are reused. The scrcpy version and checksum are in
+`server/scrcpy-server.json`; its Apache-2.0 license is in `server/licenses/`.
+
+```bash
+npm test -w server
+npm run test:e2e -w client -- screen.spec.ts
+npm run build
+```
+
 ## Architecture
 
 ```
@@ -118,13 +147,13 @@ Monorepo with npm workspaces: `server/`, `client/`, and `relay/`.
 Installs git, Node.js, and ADB if missing, clones the repo, builds, and is ready to run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/devapro/adb-master/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/cemizm/adb-master/main/install.sh | bash
 ```
 
 Or download and inspect first:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/devapro/adb-master/main/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/cemizm/adb-master/main/install.sh -o install.sh
 bash install.sh
 ```
 
@@ -140,7 +169,7 @@ Open `http://localhost:3000` — the server serves both the API and the web UI.
 ### Manual
 
 ```bash
-git clone https://github.com/devapro/adb-master.git
+git clone https://github.com/cemizm/adb-master.git
 cd adb-master
 npm install
 npm run build

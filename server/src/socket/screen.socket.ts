@@ -1,5 +1,6 @@
 import { Namespace } from 'socket.io';
-import sharp from 'sharp';
+import { z } from 'zod';
+import { serialParam } from '../validators/device.validator';
 import { logger } from '../utils/logger';
 import { inputService } from '../services/input.service';
 import { ScreenStream } from '../services/screen-stream';
@@ -7,100 +8,51 @@ import { ScreenStream } from '../services/screen-stream';
 export function setupScreenSocket(nsp: Namespace): void {
   nsp.on('connection', (socket) => {
     logger.info(`Screen socket connected: ${socket.id}`);
-    let streaming = false;
     let currentStream: ScreenStream | null = null;
-
+    let generation = 0;
     const stopStream = () => {
-      streaming = false;
-      if (currentStream) {
-        currentStream.stop();
-        currentStream = null;
-      }
+      generation++;
+      const previous = currentStream;
+      currentStream = null;
+      return previous?.stop();
     };
 
-    socket.on('screen:start', (data: { serial: string; fps?: number; quality?: number; scale?: number }) => {
-      stopStream();
-      const { serial, fps = 5, quality = 70, scale = 100 } = data;
-      const minInterval = Math.max(33, Math.round(1000 / Math.min(fps, 30)));
-      streaming = true;
+    const startSchema = z.object({
+      serial: serialParam.shape.serial,
+      requestId: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+      fps: z.number().int().min(1).max(60).default(30),
+      bitRate: z.number().int().min(500000).max(16000000).default(4000000),
+      maxSize: z.number().int().min(320).max(2560).default(1280),
+    });
 
+    socket.on('screen:start', async (data: unknown) => {
+      const parsed = startSchema.safeParse(data);
+      if (!parsed.success) {
+        socket.emit('screen:error', { message: 'Invalid screen stream options' });
+        return;
+      }
+      const stopped = stopStream();
+      const request = generation;
+      await stopped;
+      if (request !== generation || !socket.connected) return;
       const stream = new ScreenStream();
       currentStream = stream;
-
-      let processing = false;
-      let latestFrame: Buffer | null = null;
-      let lastAcceptTime = 0;
-
-      const processFrame = async () => {
-        if (!streaming || !latestFrame) {
-          processing = false;
-          return;
-        }
-        processing = true;
-        const frame = latestFrame;
-        latestFrame = null;
-
-        try {
-          let pipeline = sharp(frame);
-          if (scale > 0 && scale < 100) {
-            const meta = await pipeline.metadata();
-            if (meta.width && meta.height) {
-              pipeline = pipeline.resize(
-                Math.round(meta.width * scale / 100),
-                Math.round(meta.height * scale / 100),
-              );
-            }
-          }
-          const jpegBuffer = await pipeline
-            .jpeg({ quality, chromaSubsampling: '4:2:0' })
-            .toBuffer();
-
-          if (streaming) {
-            socket.volatile.emit('screen:frame', jpegBuffer, Date.now());
-          }
-        } catch (err: any) {
-          logger.warn(`Screen frame processing error for ${serial}: ${err.message}`);
-        }
-
-        processing = false;
-
-        // If a newer frame arrived while we were processing, handle it now
-        if (latestFrame && streaming) {
-          processFrame();
-        }
-      };
-
-      stream.on('frame', (pngBuffer: Buffer) => {
-        if (!streaming) return;
-
-        // FPS throttling — drop frames that arrive faster than target
-        const now = Date.now();
-        if (now - lastAcceptTime < minInterval) return;
-        lastAcceptTime = now;
-
-        // Always keep only the latest frame; stale frames are discarded
-        latestFrame = pngBuffer;
-
-        if (!processing) {
-          processFrame();
-        }
+      stream.on('metadata', (metadata) => {
+        if (currentStream === stream)
+          socket.emit('screen:metadata', { ...metadata, requestId: parsed.data.requestId });
       });
-
-      stream.on('close', () => {
-        if (streaming) {
-          socket.emit('screen:error', { message: 'Screen capture stream ended' });
-          stopStream();
-        }
+      stream.on('frame', (buffer: Buffer, metadata) => {
+        // H.264 interframes depend on earlier frames: never use volatile.emit here.
+        if (currentStream === stream)
+          socket.emit('screen:frame', buffer, { ...metadata, requestId: parsed.data.requestId });
       });
-
-      stream.on('error', (err: Error) => {
-        if (streaming) {
-          socket.emit('screen:error', { message: err.message });
-          stopStream();
-        }
+      stream.on('error', (error: Error) => {
+        if (currentStream !== stream) return;
+        logger.warn(`scrcpy stream failed for ${parsed.data.serial}: ${error.message}`);
+        socket.emit('screen:error', { message: error.message, requestId: parsed.data.requestId });
+        void stopStream();
       });
-
-      stream.start(serial, fps);
+      await stream.start(parsed.data.serial, parsed.data);
     });
 
     // Input via socket — lower latency than REST for interactive use.
@@ -126,26 +78,43 @@ export function setupScreenSocket(nsp: Namespace): void {
       }
     });
 
-    socket.on('input:longtap', async (data: { serial: string; x: number; y: number; duration: number }) => {
-      try {
-        reportInput(await inputService.sendLongTap(data.serial, data.x, data.y, data.duration));
-      } catch (err: any) {
-        socket.emit('input:error', { message: err.message });
-      }
-    });
+    socket.on(
+      'input:longtap',
+      async (data: { serial: string; x: number; y: number; duration: number }) => {
+        try {
+          reportInput(await inputService.sendLongTap(data.serial, data.x, data.y, data.duration));
+        } catch (err: any) {
+          socket.emit('input:error', { message: err.message });
+        }
+      },
+    );
 
-    socket.on('input:swipe', async (data: {
-      serial: string; x1: number; y1: number;
-      x2: number; y2: number; duration?: number;
-    }) => {
-      try {
-        reportInput(
-          await inputService.sendSwipe(data.serial, data.x1, data.y1, data.x2, data.y2, data.duration)
-        );
-      } catch (err: any) {
-        socket.emit('input:error', { message: err.message });
-      }
-    });
+    socket.on(
+      'input:swipe',
+      async (data: {
+        serial: string;
+        x1: number;
+        y1: number;
+        x2: number;
+        y2: number;
+        duration?: number;
+      }) => {
+        try {
+          reportInput(
+            await inputService.sendSwipe(
+              data.serial,
+              data.x1,
+              data.y1,
+              data.x2,
+              data.y2,
+              data.duration,
+            ),
+          );
+        } catch (err: any) {
+          socket.emit('input:error', { message: err.message });
+        }
+      },
+    );
 
     socket.on('input:keyevent', async (data: { serial: string; keycode: number }) => {
       try {

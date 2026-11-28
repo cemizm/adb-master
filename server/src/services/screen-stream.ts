@@ -1,135 +1,192 @@
 import { EventEmitter } from 'events';
-import { spawn, ChildProcess } from 'child_process';
-import { config } from '../config';
-import { logger } from '../utils/logger';
+import { ChildProcess } from 'child_process';
+import { access } from 'fs/promises';
+import { randomInt } from 'crypto';
+import { createConnection, Socket } from 'net';
+import path from 'path';
+import { adbService } from './adb.service';
+import { ScrcpyProtocol } from './scrcpy-protocol';
 
-// PNG file boundaries
-const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const IEND_MARKER = Buffer.from([
-  0x00, 0x00, 0x00, 0x00, // chunk length = 0
-  0x49, 0x45, 0x4e, 0x44, // "IEND"
-  0xae, 0x42, 0x60, 0x82, // CRC
-]);
+const { version: SCRCPY_VERSION } = require('../../scrcpy-server.json') as { version: string };
+const SERVER_PATH = path.resolve(__dirname, '../../vendor/scrcpy-server.jar');
+const activeStreams = new Set<ScreenStream>();
 
-const MAX_BUFFER_SIZE = 20 * 1024 * 1024; // 20MB safety limit
-const ESTIMATED_CAPTURE_MS = 200;
+export async function stopScreenStreams(): Promise<void> {
+  await Promise.all([...activeStreams].map((stream) => stream.stop()));
+}
 
-/**
- * Persistent screen-capture stream.
- *
- * Instead of spawning a new `adb exec-out screencap -p` process per frame,
- * this runs a single persistent process with a shell loop. Frames are split
- * from the continuous PNG output by detecting PNG magic / IEND boundaries.
- *
- * Events:
- *  - 'frame' (buffer: Buffer)  — a complete PNG frame
- *  - 'close' (code: number)    — the ADB process exited
- *  - 'error' (err: Error)      — the ADB process failed to start
- */
+export interface ScreenStreamOptions {
+  fps: number;
+  bitRate: number;
+  maxSize: number;
+}
+
+/** One scrcpy video session. ADB pairing remains owned by the existing ADB server. */
 export class ScreenStream extends EventEmitter {
   private proc: ChildProcess | null = null;
-  private buffer: Buffer = Buffer.alloc(0);
+  private socket: Socket | null = null;
   private running = false;
+  private serial = '';
+  private port: number | null = null;
+  private serverLog = '';
+  private startupTimer: NodeJS.Timeout | undefined;
 
-  /**
-   * @param serial  ADB device serial
-   * @param fps     Target FPS — used to insert a device-side sleep between
-   *                captures so we don't waste CPU/battery at low frame rates.
-   */
-  start(serial: string, fps: number = 30): void {
+  async start(serial: string, options: ScreenStreamOptions): Promise<void> {
     if (this.running) return;
     this.running = true;
-    this.buffer = Buffer.alloc(0);
-
-    // Compute device-side sleep so the loop doesn't run faster than needed.
-    // screencap itself takes ~200ms, so we only add extra sleep if the
-    // target interval exceeds that.
-    const targetInterval = 1000 / fps;
-    const sleepSec = Math.max(0, (targetInterval - ESTIMATED_CAPTURE_MS) / 1000);
-
-    const loopBody = sleepSec > 0.05
-      ? `screencap -p 2>/dev/null || break; sleep ${sleepSec.toFixed(2)}`
-      : `screencap -p 2>/dev/null || break`;
-
-    const shellCmd = `while true; do ${loopBody}; done`;
-    const args = ['-s', serial, 'exec-out', 'sh', '-c', shellCmd];
-
-    logger.debug(`Screen stream start: adb ${args.join(' ')}`);
-    this.proc = spawn(config.adbPath, args);
-
-    this.proc.stdout?.on('data', (chunk: Buffer) => {
+    activeStreams.add(this);
+    this.serial = serial;
+    const id = randomInt(1, 0x7fffffff).toString(16).padStart(8, '0');
+    const remotePath = `/data/local/tmp/adb-master-scrcpy-${id}.jar`;
+    try {
+      await access(SERVER_PATH);
+      await this.execute(['push', SERVER_PATH, remotePath]);
       if (!this.running) return;
-      this.buffer = Buffer.concat([this.buffer, chunk]);
-      this.extractFrames();
-    });
-
-    this.proc.stderr?.on('data', (data: Buffer) => {
-      logger.warn(`Screen stream stderr: ${data.toString().trim()}`);
-    });
-
-    this.proc.on('close', (code) => {
+      const dimensions = await this.execute(['shell', 'wm', 'size']);
+      const sizes = [...dimensions.matchAll(/(\d+)x(\d+)/g)];
+      if (!sizes.length) throw new Error('Cannot determine device screen size');
+      const size = sizes[sizes.length - 1];
+      const sourceWidth = Number(size[1]);
+      const sourceHeight = Number(size[2]);
       if (!this.running) return;
-      this.running = false;
-      this.emit('close', code);
-    });
-
-    this.proc.on('error', (err) => {
-      if (!this.running) return;
-      this.running = false;
-      this.emit('error', err);
-    });
-  }
-
-  stop(): void {
-    this.running = false;
-    if (this.proc) {
-      this.proc.kill('SIGKILL');
-      this.proc = null;
-    }
-    this.buffer = Buffer.alloc(0);
-    this.removeAllListeners();
-  }
-
-  isRunning(): boolean {
-    return this.running;
-  }
-
-  /**
-   * Walk the accumulated buffer and emit every complete PNG frame.
-   *
-   * A PNG always starts with the 8-byte magic and ends with the 12-byte
-   * IEND chunk (length 0 + "IEND" + fixed CRC). We split on those markers.
-   */
-  private extractFrames(): void {
-    while (true) {
-      const pngStart = this.buffer.indexOf(PNG_MAGIC);
-      if (pngStart === -1) {
-        this.buffer = Buffer.alloc(0);
+      this.port = Number(
+        (await this.execute(['forward', 'tcp:0', `localabstract:scrcpy_${id}`])).trim(),
+      );
+      if (!Number.isInteger(this.port) || this.port < 1 || this.port > 65535) {
+        this.port = null;
+        throw new Error('ADB did not allocate a scrcpy video port');
+      }
+      if (!this.running) {
+        await this.removeForward();
         return;
       }
+      this.proc = adbService.spawnProcess(serial, [
+        'shell',
+        `CLASSPATH=${remotePath}`,
+        'app_process',
+        '/',
+        'com.genymobile.scrcpy.Server',
+        SCRCPY_VERSION,
+        `scid=${id}`,
+        'log_level=warn',
+        'audio=false',
+        'control=false',
+        'tunnel_forward=true',
+        'send_device_meta=false',
+        'send_dummy_byte=true',
+        'send_codec_meta=true',
+        'send_frame_meta=true',
+        'video_codec=h264',
+        'video_codec_options=profile=1,level=2048',
+        `max_size=${options.maxSize}`,
+        `max_fps=${options.fps}`,
+        `video_bit_rate=${options.bitRate}`,
+        'power_on=false',
+        'clipboard_autosync=false',
+      ]);
+      const appendLog = (data: Buffer) => {
+        this.serverLog = (this.serverLog + data.toString()).slice(-4096);
+      };
+      this.proc.stdout?.on('data', appendLog);
+      this.proc.stderr?.on('data', appendLog);
+      this.proc.once('error', (error) => this.fail(error));
+      this.proc.once('close', () => this.fail(new Error('scrcpy screen stream ended')));
+      this.startupTimer = setTimeout(
+        () => this.fail(new Error('scrcpy video startup timed out')),
+        15000,
+      );
 
-      // Discard any garbage before the PNG start
-      if (pngStart > 0) {
-        this.buffer = this.buffer.subarray(pngStart);
-      }
-
-      // Look for IEND marker (skip past the 8-byte magic before searching)
-      const iendPos = this.buffer.indexOf(IEND_MARKER, 8);
-      if (iendPos === -1) {
-        // Incomplete frame — wait for more data
-        if (this.buffer.length > MAX_BUFFER_SIZE) {
-          logger.warn('Screen stream buffer exceeded 20 MB, resetting');
-          this.buffer = Buffer.alloc(0);
+      const protocol = new ScrcpyProtocol();
+      protocol.on('metadata', (metadata) => {
+        clearTimeout(this.startupTimer);
+        this.emit('metadata', { ...metadata, sourceWidth, sourceHeight });
+      });
+      protocol.on('packet', (packet, metadata) => this.emit('frame', packet, metadata));
+      const receive = (chunk: Buffer) => {
+        try {
+          protocol.push(chunk);
+        } catch (error) {
+          this.fail(error as Error);
         }
+      };
+      const connection = await this.connectVideo(this.port);
+      if (!this.running) {
+        connection.socket.destroy();
         return;
       }
-
-      const frameEnd = iendPos + IEND_MARKER.length;
-      // Copy the frame out so it's independent of the mutable buffer
-      const frame = Buffer.from(this.buffer.subarray(0, frameEnd));
-
-      this.emit('frame', frame);
-      this.buffer = this.buffer.subarray(frameEnd);
+      this.socket = connection.socket;
+      this.socket.on('data', receive);
+      this.socket.on('error', (error) => this.fail(error));
+      this.socket.on('close', () => this.fail(new Error('scrcpy video connection closed')));
+      receive(connection.first);
+      connection.socket.resume();
+    } catch (error) {
+      this.fail(error as Error);
+    } finally {
+      if (!this.running) {
+        await adbService
+          .executeForDevice(serial, ['shell', 'rm', '-f', remotePath])
+          .catch(() => {});
+      }
     }
+  }
+
+  private async execute(args: string[]): Promise<string> {
+    const result = await adbService.executeForDevice(this.serial, args, 15000);
+    if (result.exitCode !== 0)
+      throw new Error(result.stderr.trim() || result.stdout.trim() || 'ADB command failed');
+    return result.stdout;
+  }
+
+  private async connectVideo(port: number): Promise<{ socket: Socket; first: Buffer }> {
+    for (let attempt = 0; attempt < 80 && this.running; attempt++) {
+      const connected = await new Promise<{ socket: Socket; first: Buffer } | null>((resolve) => {
+        const socket = createConnection({ host: '127.0.0.1', port });
+        const failed = () => {
+          socket.destroy();
+          resolve(null);
+        };
+        socket.setTimeout(500, failed);
+        socket.once('error', failed);
+        socket.once('close', () => resolve(null));
+        socket.once('data', (first) => {
+          socket.setTimeout(0);
+          socket.removeListener('error', failed);
+          socket.pause();
+          resolve({ socket, first });
+        });
+      });
+      if (connected) return connected;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error('Cannot connect to scrcpy video server');
+  }
+
+  private fail(error: Error): void {
+    if (!this.running) return;
+    const message = this.serverLog.trim();
+    void this.stop();
+    this.emit('error', new Error(message ? `${error.message}: ${message}` : error.message));
+  }
+
+  private async removeForward(): Promise<void> {
+    const port = this.port;
+    this.port = null;
+    if (port !== null) {
+      await adbService
+        .executeForDevice(this.serial, ['forward', '--remove', `tcp:${port}`])
+        .catch(() => {});
+    }
+  }
+
+  async stop(): Promise<void> {
+    this.running = false;
+    activeStreams.delete(this);
+    clearTimeout(this.startupTimer);
+    this.socket?.destroy();
+    this.socket = null;
+    this.proc?.kill('SIGTERM');
+    this.proc = null;
+    await this.removeForward();
   }
 }
