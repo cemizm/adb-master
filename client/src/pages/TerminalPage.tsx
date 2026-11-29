@@ -14,9 +14,9 @@ export const TerminalPage: React.FC = () => {
   const { t } = useTranslation();
   const { serial } = useParams<{ serial: string }>();
   const termRef = useRef<HTMLDivElement>(null);
-  const termInstance = useRef<Terminal | null>(null);
-  const fitAddon = useRef<FitAddon | null>(null);
-  const [connected, setConnected] = useState(false);
+  const reconnectRef = useRef<(() => void) | null>(null);
+  const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
+  const connected = status === 'connected';
   const [scriptResults, setScriptResults] = useState<string[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -40,28 +40,55 @@ export const TerminalPage: React.FC = () => {
     term.open(termRef.current);
     fit.fit();
 
-    termInstance.current = term;
-    fitAddon.current = fit;
-
     term.writeln('ADB Master Terminal');
     term.writeln('==================');
     term.writeln('');
 
-    // Socket setup
-    shellSocket.connect();
-
-    shellSocket.on('shell:output', (data: { data: string }) => {
+    // Keep session readiness in this callback scope so input sees changes
+    // immediately, without capturing the initial React state.
+    let sessionReady = false;
+    const openSession = () => {
+      if (!serial) return;
+      sessionReady = false;
+      setStatus('connecting');
+      term.writeln(`${t('terminal.connectingTo', { serial })}\r\n`);
+      shellSocket.emit('shell:open', { serial });
+    };
+    const handleReady = () => {
+      sessionReady = true;
+      setStatus('connected');
+      term.focus();
+    };
+    const handleOutput = (data: { data: string }) => {
       term.write(data.data);
-    });
+    };
+    const handleClose = () => {
+      sessionReady = false;
+      setStatus('disconnected');
+      term.writeln(`\r\n[${t('terminal.sessionEnded')}]`);
+    };
+    const handleError = (error: { message: string }) => {
+      sessionReady = false;
+      setStatus('disconnected');
+      term.writeln(`\r\n[${t('terminal.connectionError', { message: error.message })}]`);
+    };
+    const handleDisconnect = () => {
+      sessionReady = false;
+      setStatus('disconnected');
+      term.writeln(`\r\n[${t('terminal.connectionLost')}]`);
+    };
 
-    shellSocket.on('shell:close', () => {
-      term.writeln('\r\n[Session ended]');
-      setConnected(false);
-    });
+    shellSocket.on('connect', openSession);
+    shellSocket.on('connect_error', handleError);
+    shellSocket.on('disconnect', handleDisconnect);
+    shellSocket.on('shell:ready', handleReady);
+    shellSocket.on('shell:output', handleOutput);
+    shellSocket.on('shell:error', handleError);
+    shellSocket.on('shell:close', handleClose);
 
     // Send input to server
-    term.onData((data) => {
-      if (connected) {
+    const input = term.onData((data) => {
+      if (sessionReady && shellSocket.connected) {
         shellSocket.emit('shell:input', { data });
       }
     });
@@ -69,29 +96,36 @@ export const TerminalPage: React.FC = () => {
     const handleResize = () => fit.fit();
     window.addEventListener('resize', handleResize);
 
-    // Auto-connect
-    if (serial) {
-      shellSocket.emit('shell:open', { serial });
-      setConnected(true);
-      term.writeln(`Connecting to ${serial}...\r\n`);
-    }
+    reconnectRef.current = () => {
+      term.clear();
+      setStatus('connecting');
+      if (shellSocket.connected) openSession();
+      else shellSocket.connect();
+    };
+    setStatus('connecting');
+    if (shellSocket.connected) openSession();
+    else shellSocket.connect();
 
     return () => {
       window.removeEventListener('resize', handleResize);
-      shellSocket.emit('shell:close');
-      shellSocket.off('shell:output');
-      shellSocket.off('shell:close');
+      reconnectRef.current = null;
+      sessionReady = false;
+      shellSocket.off('connect', openSession);
+      shellSocket.off('connect_error', handleError);
+      shellSocket.off('disconnect', handleDisconnect);
+      shellSocket.off('shell:ready', handleReady);
+      shellSocket.off('shell:output', handleOutput);
+      shellSocket.off('shell:error', handleError);
+      shellSocket.off('shell:close', handleClose);
+      if (shellSocket.connected) shellSocket.emit('shell:close');
       shellSocket.disconnect();
+      input.dispose();
       term.dispose();
     };
-  }, [serial]);
+  }, [serial, t]);
 
   const handleReconnect = () => {
-    if (!serial) return;
-    termInstance.current?.clear();
-    shellSocket.emit('shell:open', { serial });
-    setConnected(true);
-    termInstance.current?.writeln(`Connecting to ${serial}...\r\n`);
+    reconnectRef.current?.();
   };
 
   const handleScriptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -116,10 +150,10 @@ export const TerminalPage: React.FC = () => {
         <h2 className="page-title">{t('terminal.title')}</h2>
         <div className="terminal-actions">
           <span className={`connection-status ${connected ? 'online' : ''}`}>
-            {connected ? t('terminal.connected') : t('terminal.disconnected')}
+            {t(`terminal.${status}`)}
           </span>
-          {!connected && (
-            <Button size="sm" onClick={handleReconnect}>Reconnect</Button>
+          {status === 'disconnected' && (
+            <Button size="sm" onClick={handleReconnect}>{t('terminal.reconnect')}</Button>
           )}
           <Button size="sm" variant="secondary" onClick={() => fileInputRef.current?.click()}>
             {t('terminal.upload')}

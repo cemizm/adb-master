@@ -240,7 +240,13 @@
     "uploadHint": "Upload a .sh script file to execute",
     "scriptResults": "Script Results",
     "connected": "Shell connected",
-    "disconnected": "Shell disconnected"
+    "disconnected": "Shell disconnected",
+    "connecting": "Connecting...",
+    "connectingTo": "Connecting to {{serial}}...",
+    "reconnect": "Reconnect",
+    "sessionEnded": "Session ended",
+    "connectionLost": "Connection lost",
+    "connectionError": "Connection failed: {{message}}"
   },
   "deviceInfo": {
     "title": "Device Info",

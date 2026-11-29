@@ -240,7 +240,13 @@
     "uploadHint": "Загрузите .sh файл скрипта для выполнения",
     "scriptResults": "Результаты скрипта",
     "connected": "Терминал подключён",
-    "disconnected": "Терминал отключён"
+    "disconnected": "Терминал отключён",
+    "connecting": "Подключение...",
+    "connectingTo": "Подключение к {{serial}}...",
+    "reconnect": "Переподключиться",
+    "sessionEnded": "Сеанс завершён",
+    "connectionLost": "Соединение потеряно",
+    "connectionError": "Ошибка подключения: {{message}}"
   },
   "deviceInfo": {
     "title": "Информация об устройстве",
